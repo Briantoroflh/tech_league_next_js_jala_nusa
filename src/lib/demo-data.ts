@@ -57,7 +57,7 @@ export const demoZones: DemoZone[] = [
     fish: ["Kembung", "Teri"],
     tpiPricePerKg: 24_000,
     baseCatchKg: 30,
-    latLng: [-7.062, 106.505],
+    latLng: [-7.022, 106.475],
   },
   {
     id: "B",
@@ -71,7 +71,7 @@ export const demoZones: DemoZone[] = [
     fish: ["Tongkol", "Cakalang"],
     tpiPricePerKg: 28_750,
     baseCatchKg: 40,
-    latLng: [-7.068, 106.345],
+    latLng: [-7.105, 106.352],
   },
   {
     id: "C",
@@ -85,7 +85,7 @@ export const demoZones: DemoZone[] = [
     fish: ["Tuna Sirip Kuning"],
     tpiPricePerKg: 48_000,
     baseCatchKg: 32,
-    latLng: [-7.185, 106.215],
+    latLng: [-7.212, 106.205],
   },
 ];
 

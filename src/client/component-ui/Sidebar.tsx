@@ -2,10 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  ChevronRight,
-  Ship,
-} from "lucide-react";
+import { ChevronRight, Ship } from "lucide-react";
 import { JalaNusaLogo } from "@/components/brand/jalanusa-logo";
 import {
   IconChecklist,

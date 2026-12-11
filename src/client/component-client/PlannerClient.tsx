@@ -50,13 +50,13 @@ export default function PlannerClient() {
           title="Perencana Melaut"
           subtitle="Rencanakan perjalanan yang aman dan menguntungkan"
         />
-        <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:ml-auto sm:w-auto sm:justify-end sm:gap-3">
-          <span className="flex items-center gap-2 rounded-full bg-emerald-950/60 px-3 py-2 text-[10px] font-semibold text-emerald-100 sm:text-xs">
+        <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:ml-auto sm:w-auto sm:justify-end sm:gap-2.5">
+          <span className="inline-flex h-8 items-center gap-2 rounded-full border border-emerald-200/20 bg-emerald-950/60 px-3 text-[11px] font-semibold text-emerald-100 backdrop-blur-xs sm:text-xs">
             <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
             Marine API Terhubung
           </span>
-          <span className="flex items-center gap-2 rounded-full border border-white/15 bg-blue-950/45 px-3 py-2 text-[10px] font-semibold text-blue-50 sm:text-xs">
-            <Send size={14} className="shrink-0 text-sky-200" />
+          <span className="inline-flex h-8 items-center gap-2 rounded-full border border-white/15 bg-navy-950/45 px-3 text-[11px] font-semibold text-blue-50 backdrop-blur-xs sm:text-xs">
+            <Send size={13} className="shrink-0 text-sky-200" />
             Pasar TPI Tersinkron
           </span>
         </div>

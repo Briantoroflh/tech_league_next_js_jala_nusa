@@ -31,27 +31,29 @@ export default function ActiveVoyageClient() {
           title="Pelayaran Aktif"
           subtitle="Pantau perjalanan kapal dan kelengkapan persiapan"
         />
-        <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:ml-auto sm:w-auto sm:justify-end sm:gap-3">
-          <div className="flex items-center gap-2 rounded-full border border-emerald-200/15 bg-emerald-950/55 px-3 py-1.5 sm:min-w-45 sm:px-4">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
-            <span className="min-w-0">
-              <span className="block text-xs font-bold leading-tight sm:text-sm">
-                Trip Aktif
-              </span>
-              <span className="block text-[10px] leading-tight text-blue-100/80 sm:text-xs">
-                #JN-2026-041
-              </span>
+        <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:ml-auto sm:w-auto sm:justify-end sm:gap-2.5">
+          <div className="inline-flex h-8 items-center gap-2 rounded-full border border-emerald-200/20 bg-emerald-950/60 px-3 backdrop-blur-xs">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
+            <span className="text-[11px] font-bold leading-none sm:text-xs">
+              Trip Aktif
+            </span>
+            <span className="text-white/35" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-[10.5px] font-medium leading-none text-sky-100/85 sm:text-[11px]">
+              #JN-2026-041
             </span>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-blue-100/10 bg-blue-950/35 px-3 py-1.5 sm:min-w-37.5 sm:px-4">
-            <Clock3 size={21} className="shrink-0 text-blue-100" />
-            <span>
-              <span className="block text-xs font-bold leading-tight sm:text-sm">
-                04:30 WIB
-              </span>
-              <span className="block text-[10px] leading-tight text-blue-100/80 sm:text-xs">
-                Berangkat
-              </span>
+          <div className="inline-flex h-8 items-center gap-2 rounded-full border border-white/15 bg-navy-950/45 px-3 backdrop-blur-xs">
+            <Clock3 size={14} className="shrink-0 text-sky-200" />
+            <span className="text-[11px] font-bold leading-none sm:text-xs">
+              04:30 WIB
+            </span>
+            <span className="text-white/35" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-[10.5px] font-medium leading-none text-sky-100/85 sm:text-[11px]">
+              Berangkat
             </span>
           </div>
         </div>
