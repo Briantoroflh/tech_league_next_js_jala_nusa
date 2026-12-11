@@ -3,9 +3,11 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowLeft, Bell, Moon, Sun, Sunrise, Sunset } from "lucide-react";
 import headerImage from "@/assets/header.png";
 import { JalaNusaLogo } from "@/components/brand/jalanusa-logo";
+import { WORKSPACE_NAV } from "@/client/component-ui/Sidebar";
 import {
   useWorkspaceTime,
   type DayPhase,
@@ -33,6 +35,7 @@ const PHASE_BUTTONS: { id: DayPhase; label: string; Icon: typeof Sun }[] = [
 ];
 
 export default function Header({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const { phase, isAuto, setManualPhase, resetToAuto } = useWorkspaceTime();
 
   return (
@@ -199,6 +202,38 @@ export default function Header({ children }: { children: ReactNode }) {
           KB
         </Link>
       </div>
+
+      {/* Navigasi Mobile terintegrasi di dalam Header (tanpa menutupi kartu saat scroll) */}
+      <nav
+        aria-label="Navigasi mobile"
+        className="relative z-10 order-4 flex w-full items-center gap-1.5 overflow-x-auto border-t border-white/15 pt-2.5 lg:hidden"
+      >
+        {WORKSPACE_NAV.map(({ href, shortLabel, Icon }) => {
+          const active =
+            href === "/dashboard"
+              ? pathname === "/dashboard"
+              : pathname.startsWith(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                active
+                  ? "bg-white text-navy-900 shadow-xs"
+                  : "border border-white/15 bg-navy-950/45 text-sky-100/95 backdrop-blur-xs hover:bg-white/15"
+              }`}
+            >
+              <Icon
+                className={`size-3.5 shrink-0 ${
+                  active ? "text-[#ff6d00]" : "text-sky-200"
+                }`}
+              />
+              <span>{shortLabel}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 }

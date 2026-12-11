@@ -133,12 +133,12 @@ function fitBayBounds(
   const narrow = map.getSize().x < 440;
   map.fitBounds(getBayBoundsCoordinates(evaluations), {
     paddingTopLeft: compact
-      ? [28, 34]
+      ? [34, 42]
       : narrow
         ? [66, 74]
         : [86, 72],
     paddingBottomRight: compact
-      ? [28, 30]
+      ? [32, 40]
       : narrow
         ? [52, 56]
         : [66, 58],

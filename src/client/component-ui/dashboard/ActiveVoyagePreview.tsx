@@ -93,7 +93,7 @@ export default function ActiveVoyagePreview() {
           </div>
           <Link
             href="/pelayaran-aktif"
-            className="ml-auto flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[10px] font-bold text-ocean-dark transition hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean"
+            className="flex w-full items-center justify-center gap-1 rounded-xl border border-navy-200 bg-navy-50 px-3 py-2 text-[11px] font-bold text-navy-800 transition hover:bg-navy-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 sm:ml-auto sm:w-auto sm:px-2.5 sm:py-1.5 sm:text-[10px]"
           >
             Lihat Detail <ArrowRight size={12} />
           </Link>

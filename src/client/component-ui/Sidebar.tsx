@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Ship } from "lucide-react";
+import {
+  ChevronRight,
+  Ship,
+} from "lucide-react";
 import { JalaNusaLogo } from "@/components/brand/jalanusa-logo";
 import {
   IconChecklist,
@@ -13,7 +16,7 @@ import {
   IconWheel,
 } from "./SidebarIcons";
 
-const NAV = [
+export const WORKSPACE_NAV = [
   { href: "/dashboard", label: "Dashboard", shortLabel: "Beranda", Icon: IconDashboard },
   { href: "/planner", label: "Perencana Melaut", shortLabel: "Rencana", Icon: IconCompass },
   { href: "/pelayaran-aktif", label: "Pelayaran Aktif", shortLabel: "Berlayar", Icon: IconShip },
@@ -73,46 +76,6 @@ function Waves() {
   );
 }
 
-export function MobileBottomNav() {
-  const pathname = usePathname();
-  const mobileItems = NAV.slice(0, 5);
-
-  return (
-    <nav
-      aria-label="Navigasi mobile"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-navy-100 bg-white/95 px-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(14,22,54,0.08)] backdrop-blur-md lg:hidden"
-    >
-      <ul className="mx-auto grid max-w-lg grid-cols-5 gap-1">
-        {mobileItems.map(({ href, shortLabel, Icon }) => {
-          const active = pathname === href || pathname.startsWith(`${href}/`);
-          return (
-            <li key={href}>
-              <Link
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition ${
-                  active
-                    ? "bg-navy-50 text-navy-700"
-                    : "text-muted hover:bg-slate-50 hover:text-ink"
-                }`}
-              >
-                <span
-                  className={`grid size-6 place-items-center rounded-lg transition ${
-                    active ? "bg-navy-700 text-white shadow-xs" : "text-muted"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
-                <span className="truncate">{shortLabel}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
-}
-
 export default function Sidebar() {
   const pathname = usePathname();
 
@@ -151,7 +114,7 @@ export default function Sidebar() {
       {/* menu */}
       <nav className="mt-5 px-3" aria-label="Menu utama">
         <ul className="space-y-1">
-          {NAV.map(({ href, label, Icon }) => {
+          {WORKSPACE_NAV.map(({ href, label, Icon }) => {
             const active =
               href === "/dashboard"
                 ? pathname === "/dashboard"
