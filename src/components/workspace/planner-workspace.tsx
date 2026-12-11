@@ -1,0 +1,923 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bot,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  CloudLightning,
+  Copy,
+  Edit3,
+  Fish,
+  Fuel,
+  Hand,
+  Minus,
+  Plus,
+  Send,
+  Settings2,
+  Snowflake,
+  Sparkles,
+  Wind,
+  XCircle,
+} from "lucide-react";
+import { CartoonZoneMap } from "@/components/map/cartoon-zone-map";
+import {
+  demoZones,
+  formatRupiah,
+  formatWave,
+  type DemoZone,
+  type WaveStatus,
+} from "@/lib/demo-data";
+import {
+  approveAndStartTrip,
+  buildWhatsappSummary,
+  evaluateZoneWithVessel,
+  updateVesselProfile,
+  useJalaNusaState,
+} from "@/lib/jalanusa-store";
+import { LiveAgentTrace, type TraceStepItem } from "./live-agent-trace";
+
+const DEPARTURE_OPTIONS = ["03:30", "04:30", "05:30", "16:00"] as const;
+const DURATION_OPTIONS = [6, 8, 10, 12] as const;
+
+const WAVE_BADGE: Record<WaveStatus, { label: string; cls: string }> = {
+  aman: { label: "Aman", cls: "bg-safe-50 text-safe-700" },
+  waspada: { label: "Waspada", cls: "bg-warn-50 text-amber-800" },
+  bahaya: { label: "Bahaya", cls: "bg-danger-50 text-danger-500" },
+};
+
+function computeReturnEta(departure: string, durationHours: number): string {
+  const [hh, mm] = departure.split(":").map(Number);
+  const totalMin = ((hh * 60 + mm + durationHours * 60) % (24 * 60));
+  const rH = String(Math.floor(totalMin / 60)).padStart(2, "0");
+  const rM = String(totalMin % 60).padStart(2, "0");
+  return `${rH}:${rM}`;
+}
+
+function nowTimeShort(): string {
+  return (
+    new Date().toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }) + " WIB"
+  );
+}
+
+export function PlannerWorkspace() {
+  const state = useJalaNusaState();
+  const isPetugas = state.activeRole === "petugas";
+
+  // Langkah 1: Input Modal
+  const [fuelLiters, setFuelLiters] = useState(40);
+  const [iceKg, setIceKg] = useState(50);
+  const [departure, setDeparture] = useState<string>("04:30");
+  const [durationHours, setDurationHours] = useState<number>(8);
+  const [vesselOpen, setVesselOpen] = useState(false);
+  const [stormMode, setStormMode] = useState(false);
+
+  // Status Agentic AI (0: belum tanya AI, 1..4: progres tool calling, 5: disetujui)
+  const [agentPhase, setAgentPhase] = useState<0 | 1 | 2 | 3 | 4 | 5>(4);
+  const [selectedZoneId, setSelectedZoneId] = useState<DemoZone["id"]>("B");
+  const [liveWaveNote, setLiveWaveNote] = useState<string | null>(null);
+  const [copiedWa, setCopiedWa] = useState(false);
+  const [traceTimes, setTraceTimes] = useState<Record<string, string>>({
+    sync: "04:10:02 WIB",
+    meteo: "04:10:03 WIB",
+    profit: "04:10:04 WIB",
+  });
+
+  const returnEta = computeReturnEta(departure, durationHours);
+
+  const evaluations = demoZones.map((zone) => {
+    const cal = state.zoneCalibration[zone.id] ?? 1.0;
+    return {
+      zone,
+      result: evaluateZoneWithVessel(
+        zone,
+        fuelLiters,
+        iceKg,
+        stormMode,
+        state.vessel,
+        cal,
+      ),
+    };
+  });
+
+  const picked = evaluations.find((e) => e.zone.id === selectedZoneId) ?? evaluations[1];
+  const recommended =
+    evaluations
+      .filter((e) => e.result.reachable && !e.result.blockedByDanger)
+      .sort((a, b) => b.result.netProfit - a.result.netProfit)[0] ?? evaluations[0];
+
+  const active =
+    picked.result.blockedByDanger || !picked.result.reachable ? recommended : picked;
+
+  // Jalankan tahapan AI agent berurutan saat tombol "Tanya AI" ditekan
+  useEffect(() => {
+    if (agentPhase < 1 || agentPhase > 3) return;
+    const ms = 360;
+    const id = setTimeout(() => {
+      const t = nowTimeShort();
+      if (agentPhase === 1) {
+        setTraceTimes((prev) => ({ ...prev, sync: t }));
+        setAgentPhase(2);
+      } else if (agentPhase === 2) {
+        setTraceTimes((prev) => ({ ...prev, meteo: t }));
+        setAgentPhase(3);
+      } else if (agentPhase === 3) {
+        setTraceTimes((prev) => ({ ...prev, profit: t }));
+        setAgentPhase(4);
+      }
+    }, ms);
+    return () => clearTimeout(id);
+  }, [agentPhase]);
+
+  const handleAskAi = async () => {
+    setAgentPhase(1);
+    setLiveWaveNote(null);
+
+    // Panggil Open-Meteo Marine API secara non-blocking sebagai bukti integrasi asli
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3500);
+      const res = await fetch(
+        "https://marine-api.open-meteo.com/v1/marine?latitude=-7.092&longitude=106.365&current=wave_height",
+        { signal: controller.signal },
+      );
+      clearTimeout(timeout);
+      if (res.ok) {
+        const data = (await res.json()) as { current?: { wave_height?: number } };
+        const h = data.current?.wave_height;
+        if (typeof h === "number") {
+          setLiveWaveNote(`Open-Meteo live Teluk Timur: ${formatWave(h)}`);
+        }
+      }
+    } catch {
+      // Fallback mulus menggunakan dataset sintetis sesuai checklist uji kelayakan PDF
+    }
+  };
+
+  const handleApprovePlan = () => {
+    const t = nowTimeShort();
+    approveAndStartTrip({
+      zone: active.zone,
+      fuelLiters,
+      iceKg,
+      departureTime: `${departure} WIB`,
+      returnEta: `${returnEta} WIB`,
+      durationHours,
+      waveM: active.result.waveM,
+      windKnot: active.result.windKnot,
+      grossIncome: active.result.grossIncome,
+      fuelCost: active.result.fuelCost,
+      iceCost: active.result.iceCost,
+      netProfit: active.result.netProfit,
+    });
+    setTraceTimes((prev) => ({ ...prev, hitl: t, db: t, telegram: t }));
+    setAgentPhase(5);
+  };
+
+  const handleCopyWa = async () => {
+    const text = buildWhatsappSummary({
+      vesselName: state.vessel.vesselName,
+      captainName: state.vessel.captainName,
+      zoneCode: active.zone.code,
+      zoneName: active.zone.name,
+      targets: active.zone.fish,
+      waveM: active.result.waveM,
+      departureTime: `${departure} WIB`,
+      returnEta: `${returnEta} WIB`,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Tetap beri konfirmasi salin jika clipboard API dibatasi browser
+    }
+    setCopiedWa(true);
+    setTimeout(() => setCopiedWa(false), 2600);
+  };
+
+  const traceSteps: TraceStepItem[] = [
+    {
+      id: "sync",
+      toolName: "sync_fish_market_data()",
+      title: "Auto-Sync Harga TPI & Musim",
+      detail: `Sinkron harga ${active.zone.fish.join(" & ")} (${formatRupiah(active.zone.tpiPricePerKg)}/kg) tanpa input admin manual.`,
+      status:
+        agentPhase === 0 ? "idle" : agentPhase === 1 ? "processing" : "done",
+      timestamp: agentPhase >= 2 ? traceTimes.sync : undefined,
+    },
+    {
+      id: "meteo",
+      toolName: "get_marine_weather(zones)",
+      title: stormMode ? "Cek Ombak & Simulasi Badai" : "Cek Cuaca Open-Meteo Marine",
+      detail: stormMode
+        ? "Zona C terdeteksi 2,3 m (BAHAYA) → otomatis dihindari AI. Zona aman diprioritaskan."
+        : liveWaveNote ??
+          `${active.zone.code}: ombak ${formatWave(active.result.waveM)}, angin ${active.result.windKnot} knot.`,
+      status:
+        agentPhase < 2
+          ? "idle"
+          : agentPhase === 2
+            ? "processing"
+            : stormMode
+              ? "alarm"
+              : "done",
+      timestamp: agentPhase >= 3 ? traceTimes.meteo : undefined,
+    },
+    {
+      id: "profit",
+      toolName: "calculate_trip_profit(fuel, ice, zone)",
+      title: "Hitung Jangkauan & Untung Bersih",
+      detail: `Radius ${active.result.maxRadiusKm} km (${fuelLiters} L) · estimasi bersih ${formatRupiah(active.result.netProfit)}.`,
+      status:
+        agentPhase < 3 ? "idle" : agentPhase === 3 ? "processing" : "done",
+      timestamp: agentPhase >= 4 ? traceTimes.profit : undefined,
+    },
+    {
+      id: "hitl",
+      toolName: "await_captain_approval()",
+      title: "Gerbang Persetujuan Nakhoda (HITL)",
+      detail:
+        agentPhase === 5
+          ? `Disetujui ${isPetugas ? "melalui pendampingan Petugas Dermaga" : "oleh Nakhoda"}.`
+          : "AI berhenti sebelum menyimpan jadwal & mengirim pesan ke Posko.",
+      status:
+        agentPhase < 4
+          ? "idle"
+          : agentPhase === 4
+            ? "waiting_hitl"
+            : "done",
+      timestamp: agentPhase === 5 ? traceTimes.hitl : undefined,
+    },
+    {
+      id: "save",
+      toolName: "save_trip_and_checklist(plan)",
+      title: "Simpan Jadwal & Ceklis Bekal",
+      detail:
+        agentPhase === 5
+          ? `Rencana ${active.zone.code} & 7 item ceklis siap di halaman Pelayaran.`
+          : "Menunggu tombol Setujui Rencana Melaut.",
+      status: agentPhase === 5 ? "done" : "idle",
+      timestamp: agentPhase === 5 ? traceTimes.db : undefined,
+    },
+    {
+      id: "tg",
+      toolName: "send_posko_telegram(trip_id, 'BERANGKAT')",
+      title: "Lapor Grup Posko Telegram",
+      detail:
+        agentPhase === 5
+          ? `Laporan keberangkatan ${state.vessel.vesselName} terkirim ke Posko ${state.vessel.homePort}.`
+          : "Menunggu persetujuan manusia.",
+      status: agentPhase === 5 ? "done" : "idle",
+      timestamp: agentPhase === 5 ? traceTimes.telegram : undefined,
+    },
+  ];
+
+  const telegramPreviewText = `[LAPORAN KEBERANGKATAN - JALANUSA] ${state.vessel.vesselName} (${state.vessel.captainName}) menuju ${active.zone.code} (${active.zone.name}) — Target: ${active.zone.fish.join(" & ")}. Cuaca: Ombak ${formatWave(active.result.waveM)} (${WAVE_BADGE[active.result.waveStatus].label.toUpperCase()}). Berangkat ${departure} WIB | Estimasi Pulang ${returnEta} WIB.`;
+
+  return (
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-8 sm:py-7 lg:px-12">
+      {/* Banner Ringkas Peran + Tombol Simulasi Demo Juri */}
+      <div className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-navy-100 bg-white px-4 py-3.5 shadow-xs sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-navy-50 px-3 py-1 font-bold text-navy-800">
+            <Sparkles className="size-3.5" aria-hidden />
+            {isPetugas
+              ? `Mode Pendampingan Petugas Dermaga (${state.vessel.homePort})`
+              : `Mode Nakhoda (${state.vessel.captainName} • ${state.vessel.vesselName})`}
+          </span>
+          <span className="text-slate-500">
+            Atur modal → Tanya AI → Setujui rencana sebelum berangkat.
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setStormMode((v) => !v);
+            setAgentPhase(1);
+          }}
+          aria-pressed={stormMode}
+          className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+            stormMode
+              ? "border-danger-500 bg-danger-500 text-white shadow-sm"
+              : "border-amber-200 bg-warn-50 text-amber-900 hover:bg-amber-100"
+          }`}
+        >
+          <CloudLightning className="size-4" aria-hidden />
+          {stormMode
+            ? "Simulasi Badai Zona C Aktif (Matikan)"
+            : "Demo Juri: Simulasi Badai Zona C/D"}
+        </button>
+      </div>
+
+      {/* Layout Utama: Kolom Kiri (Langkah 1, 2, 3) + Kolom Kanan (Live Agent Trace) */}
+      <div className="grid gap-6 lg:grid-cols-[1.55fr_0.9fr] lg:items-start">
+        <div className="space-y-6">
+          {/* ==============================================================
+              LANGKAH 1: INPUT MODAL & PROFIL KAPAL MANDIRI
+              ============================================================== */}
+          <section
+            id="langkah-1"
+            aria-labelledby="step1-title"
+            className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
+                  Langkah 1 · Task Decomposition
+                </p>
+                <h1
+                  id="step1-title"
+                  className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl"
+                >
+                  Modal Melaut &amp; Profil Kapal Mandiri
+                </h1>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setVesselOpen((v) => !v)}
+                aria-expanded={vesselOpen}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-navy-50 hover:text-navy-800"
+              >
+                <Settings2 className="size-4" aria-hidden />
+                <span>Profil Kapal ({state.vessel.vesselName})</span>
+                <ChevronDown
+                  className={`size-4 transition-transform ${vesselOpen ? "rotate-180" : ""}`}
+                  aria-hidden
+                />
+              </button>
+            </div>
+
+            {/* Panel Lipat Profil Kapal Mandiri (Pengganti Admin) */}
+            {vesselOpen && (
+              <div className="mt-4 grid gap-3 rounded-2xl border border-navy-100 bg-navy-50/50 p-4 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block text-xs font-bold text-slate-700">
+                  Nama Kapal
+                  <input
+                    type="text"
+                    value={state.vessel.vesselName}
+                    onChange={(e) =>
+                      updateVesselProfile({ vesselName: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-slate-700">
+                  Mesin (PK)
+                  <input
+                    type="number"
+                    min={5}
+                    max={250}
+                    value={state.vessel.engineHp}
+                    onChange={(e) =>
+                      updateVesselProfile({
+                        engineHp: Math.max(5, Number(e.target.value) || 5),
+                      })
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-slate-700">
+                  Konsumsi Solar (L/km)
+                  <input
+                    type="number"
+                    step={0.05}
+                    min={0.25}
+                    max={5}
+                    value={state.vessel.fuelConsumptionLPerKm}
+                    onChange={(e) =>
+                      updateVesselProfile({
+                        fuelConsumptionLPerKm: Math.max(
+                          0.25,
+                          Number(e.target.value) || 0.625,
+                        ),
+                      })
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-slate-700">
+                  Kapasitas Boks (kg)
+                  <input
+                    type="number"
+                    min={20}
+                    max={1000}
+                    value={state.vessel.boxCapacityKg}
+                    onChange={(e) =>
+                      updateVesselProfile({
+                        boxCapacityKg: Math.max(20, Number(e.target.value) || 120),
+                      })
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                  />
+                </label>
+              </div>
+            )}
+
+            {/* Tombol +/- Besar untuk Solar & Es Batu */}
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <BigStepper
+                icon={<Fuel className="size-4 text-navy-700" aria-hidden />}
+                label="Solar Kapal"
+                value={`${fuelLiters} Liter`}
+                detail={`Jangkauan maks ~${active.result.maxRadiusKm} km · ${formatRupiah(active.result.fuelCost)}`}
+                canMinus={fuelLiters > 10}
+                canPlus={fuelLiters < 100}
+                onMinus={() => {
+                  setFuelLiters((v) => Math.max(10, v - 10));
+                  if (agentPhase === 5) setAgentPhase(4);
+                }}
+                onPlus={() => {
+                  setFuelLiters((v) => Math.min(100, v + 10));
+                  if (agentPhase === 5) setAgentPhase(4);
+                }}
+              />
+
+              <BigStepper
+                icon={<Snowflake className="size-4 text-sky-600" aria-hidden />}
+                label="Es Batu"
+                value={`${iceKg} Kg`}
+                detail={`Kapasitas boks ${state.vessel.boxCapacityKg} kg · ${formatRupiah(active.result.iceCost)}`}
+                canMinus={iceKg > 25}
+                canPlus={iceKg < 150}
+                onMinus={() => {
+                  setIceKg((v) => Math.max(25, v - 25));
+                  if (agentPhase === 5) setAgentPhase(4);
+                }}
+                onPlus={() => {
+                  setIceKg((v) => Math.min(150, v + 25));
+                  if (agentPhase === 5) setAgentPhase(4);
+                }}
+              />
+            </div>
+
+            {/* Jam Berangkat & Durasi Melaut */}
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                  <Clock className="size-3.5 text-navy-600" aria-hidden />
+                  Jam Berangkat (WIB)
+                </p>
+                <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  {DEPARTURE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => {
+                        setDeparture(opt);
+                        if (agentPhase === 5) setAgentPhase(4);
+                      }}
+                      className={`rounded-xl py-2 text-xs font-bold transition ${
+                        departure === opt
+                          ? "bg-navy-700 text-white shadow-xs"
+                          : "border border-slate-200 bg-white text-slate-700 hover:bg-navy-50"
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-700">Durasi Melaut</span>
+                  <span className="font-semibold text-navy-700">
+                    Estimasi Pulang {returnEta} WIB
+                  </span>
+                </div>
+                <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  {DURATION_OPTIONS.map((hrs) => (
+                    <button
+                      key={hrs}
+                      type="button"
+                      onClick={() => {
+                        setDurationHours(hrs);
+                        if (agentPhase === 5) setAgentPhase(4);
+                      }}
+                      className={`rounded-xl py-2 text-xs font-bold transition ${
+                        durationHours === hrs
+                          ? "bg-navy-700 text-white shadow-xs"
+                          : "border border-slate-200 bg-white text-slate-700 hover:bg-navy-50"
+                      }`}
+                    >
+                      {hrs} Jam
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAskAi}
+              className="mt-4 flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-navy-700 px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-navy-900/15 transition hover:bg-navy-800 active:scale-[0.99] sm:text-base"
+            >
+              <Bot className="size-5" aria-hidden />
+              <span>
+                {agentPhase >= 1 && agentPhase <= 3
+                  ? "Agen AI Sedang Menganalisis..."
+                  : "Tanya AI: Cari Lokasi & Ikan"}
+              </span>
+            </button>
+          </section>
+
+          {/* ==============================================================
+              LANGKAH 2: PETA CUACA INTERAKTIF & PILIHAN ZONA CUAN
+              ============================================================== */}
+          <section
+            aria-labelledby="step2-title"
+            className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
+                  Langkah 2 · Peta Open-Meteo &amp; Auto-Sync TPI
+                </p>
+                <h2
+                  id="step2-title"
+                  className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900"
+                >
+                  Perbandingan Zona Aman &amp; Untung Bersih
+                </h2>
+              </div>
+              <span className="rounded-full bg-safe-50 px-3 py-1 text-xs font-bold text-safe-700">
+                Jangkauan {active.result.maxRadiusKm} km
+              </span>
+            </div>
+
+            <div className="mt-4">
+              <CartoonZoneMap
+                evaluations={evaluations}
+                activeZoneId={active.zone.id}
+                maxRadiusKm={active.result.maxRadiusKm}
+                stormMode={stormMode}
+                onSelectZone={(id) => {
+                  setSelectedZoneId(id);
+                  if (agentPhase === 5) setAgentPhase(4);
+                }}
+              />
+            </div>
+
+            {/* 3 Kartu Zona */}
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {evaluations.map(({ zone, result }) => {
+                const isSelected = active.zone.id === zone.id;
+                const badge = WAVE_BADGE[result.waveStatus];
+                const disabled = result.blockedByDanger || !result.reachable;
+
+                return (
+                  <button
+                    key={zone.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      setSelectedZoneId(zone.id);
+                      if (agentPhase === 5) setAgentPhase(4);
+                    }}
+                    className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
+                      isSelected
+                        ? "border-navy-700 bg-navy-50/50 ring-2 ring-navy-700/20"
+                        : disabled
+                          ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-75"
+                          : "border-slate-200 bg-white hover:border-navy-300"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-extrabold text-slate-900">
+                          {zone.code}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${badge.cls}`}
+                        >
+                          {formatWave(result.waveM)} {badge.label}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {zone.name} · {zone.distanceKm} km
+                      </p>
+
+                      <div className="mt-3 space-y-1 text-xs">
+                        <p className="flex items-center gap-1.5 font-semibold text-slate-700">
+                          <Fish className="size-3.5 text-navy-500" aria-hidden />
+                          {zone.fish.join(" & ")}
+                        </p>
+                        <p className="flex items-center gap-1.5 text-slate-500">
+                          <Wind className="size-3.5 text-slate-400" aria-hidden />
+                          ~{result.catchKg} kg · {formatRupiah(zone.tpiPricePerKg)}/kg
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 border-t border-slate-200/80 pt-2.5">
+                      {result.blockedByDanger ? (
+                        <p className="flex items-center gap-1 text-xs font-bold text-danger-500">
+                          <AlertTriangle className="size-3.5" aria-hidden />
+                          Dihindari AI (&gt;1,8 m)
+                        </p>
+                      ) : !result.reachable ? (
+                        <p className="text-xs font-bold text-amber-700">
+                          Solar kurang (perlu {Math.ceil(zone.distanceKm * 2 * state.vessel.fuelConsumptionLPerKm)} L)
+                        </p>
+                      ) : (
+                        <div className="flex items-baseline justify-between gap-1">
+                          <span className="text-[11px] font-medium text-slate-500">
+                            Bersih
+                          </span>
+                          <span
+                            className={`text-base font-extrabold ${
+                              result.netProfit >= 0 ? "text-safe-700" : "text-danger-500"
+                            }`}
+                          >
+                            {formatRupiah(result.netProfit)}
+                          </span>
+                        </div>
+                      )}
+                      {result.calibrationPct !== 0 && !disabled && (
+                        <p className="mt-0.5 text-[10.5px] font-semibold text-navy-600">
+                          Kalibrasi profit aktual:{" "}
+                          {result.calibrationPct > 0
+                            ? `+${result.calibrationPct}%`
+                            : `${result.calibrationPct}%`}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* ==============================================================
+              LANGKAH 3: GERBANG PERSETUJUAN MANUSIA (HITL) & TELEGRAM
+              ============================================================== */}
+          <section
+            aria-labelledby="step3-title"
+            className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
+                  Langkah 3 · Gerbang Human-in-the-Loop (HITL)
+                </p>
+                <h2
+                  id="step3-title"
+                  className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900"
+                >
+                  {agentPhase === 5
+                    ? "Rencana Disetujui & Terkirim ke Posko"
+                    : "Persetujuan Nakhoda Sebelum Berangkat"}
+                </h2>
+              </div>
+
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                  agentPhase === 5
+                    ? "bg-safe-50 text-safe-700"
+                    : agentPhase === 4
+                      ? "bg-warn-50 text-amber-800"
+                      : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {agentPhase === 5 ? (
+                  <>
+                    <CheckCircle2 className="size-3.5" aria-hidden />
+                    Tersimpan &amp; Terlapor
+                  </>
+                ) : (
+                  <>
+                    <Hand className="size-3.5" aria-hidden />
+                    Menunggu Persetujuan
+                  </>
+                )}
+              </span>
+            </div>
+
+            {/* Ringkasan Rute & Rincian */}
+            <div className="mt-4 grid gap-4 rounded-2xl bg-slate-50 p-4 sm:grid-cols-2">
+              <div className="space-y-1.5 text-sm">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Ringkasan Rencana
+                </p>
+                <p className="text-base font-extrabold text-slate-900">
+                  {active.zone.code} — {active.zone.name}
+                </p>
+                <p className="text-xs text-slate-600">
+                  Target: <strong>{active.zone.fish.join(" & ")}</strong> · Ombak{" "}
+                  <strong>{formatWave(active.result.waveM)}</strong> ({WAVE_BADGE[active.result.waveStatus].label})
+                </p>
+                <p className="text-xs text-slate-600">
+                  Berangkat <strong>{departure} WIB</strong> · Estimasi Pulang{" "}
+                  <strong>{returnEta} WIB</strong>
+                </p>
+              </div>
+
+              <div className="space-y-1 text-xs sm:border-l sm:border-slate-200 sm:pl-4">
+                <p className="font-bold uppercase tracking-wider text-slate-500">
+                  Kalkulasi Untung Bersih
+                </p>
+                <div className="flex justify-between text-slate-700">
+                  <span>Pendapatan kotor (~{active.result.catchKg} kg)</span>
+                  <span className="font-bold">{formatRupiah(active.result.grossIncome)}</span>
+                </div>
+                <div className="flex justify-between text-slate-500">
+                  <span>Solar ({fuelLiters} L) + Es ({iceKg} kg)</span>
+                  <span>
+                    − {formatRupiah(active.result.fuelCost + active.result.iceCost)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-dashed border-slate-300 pt-1.5 text-sm font-extrabold text-safe-700">
+                  <span>Estimasi Untung Bersih</span>
+                  <span>{formatRupiah(active.result.netProfit)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Pratinjau Pesan Telegram Posko */}
+            <div className="mt-4 rounded-2xl border border-slate-200/80 bg-[#f6f9fe] p-4">
+              <div className="mb-1.5 flex items-center justify-between text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1.5 font-bold text-navy-700">
+                  <Send className="size-3.5" aria-hidden />
+                  Pratinjau Pesan Grup Posko Telegram
+                </span>
+                <span>{agentPhase === 5 ? "Terkirim" : "Siap dikirim saat Setuju"}</span>
+              </div>
+              <p className="text-xs leading-relaxed text-slate-700">
+                {telegramPreviewText}
+              </p>
+            </div>
+
+            {/* Tombol HITL */}
+            {agentPhase !== 5 ? (
+              <div className="mt-4 space-y-2.5">
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <button
+                    type="button"
+                    disabled={agentPhase < 4}
+                    onClick={handleApprovePlan}
+                    className="flex min-h-13 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#ff6d00] px-5 py-3 text-sm font-bold text-[#0e1636] shadow-md shadow-orange-500/25 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
+                  >
+                    <CheckCircle2 className="size-5" aria-hidden />
+                    <span>Setujui Rencana Melaut</span>
+                  </button>
+
+                  <a
+                    href="#langkah-1"
+                    className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:text-sm"
+                  >
+                    <Edit3 className="size-4" aria-hidden />
+                    Ubah Modal
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => setAgentPhase(0)}
+                    className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-600 transition hover:border-danger-500/40 hover:bg-danger-50 hover:text-danger-500 sm:text-sm"
+                  >
+                    <XCircle className="size-4" aria-hidden />
+                    Batalkan
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyWa}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 sm:text-sm"
+                >
+                  {copiedWa ? (
+                    <>
+                      <Check className="size-4" aria-hidden />
+                      <span>Ringkasan Rute Tersalin untuk WhatsApp Keluarga!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-4" aria-hidden />
+                      <span>Salin Info untuk WhatsApp Keluarga (Gratis)</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-safe-50 p-4 text-sm">
+                  <div className="flex items-center gap-2.5 text-safe-700">
+                    <CheckCircle2 className="size-5 shrink-0" aria-hidden />
+                    <div>
+                      <p className="font-extrabold">
+                        Rencana tersimpan &amp; laporan masuk Telegram Posko!
+                      </p>
+                      <p className="text-xs text-emerald-800">
+                        Ceklis bekal untuk {active.zone.fish.join(" & ")} sudah dibuat.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <Link
+                    href="/pelayaran"
+                    className="group flex min-h-13 flex-1 items-center justify-center gap-2 rounded-2xl bg-navy-700 px-5 py-3 text-sm font-bold text-white shadow-md transition hover:bg-navy-800 sm:text-base"
+                  >
+                    <span>Buka Pelayaran Aktif, Ceklis &amp; Check-In</span>
+                    <ArrowRight
+                      className="size-5 transition-transform group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyWa}
+                    className="inline-flex min-h-13 items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 sm:text-sm"
+                  >
+                    {copiedWa ? (
+                      <>
+                        <Check className="size-4" aria-hidden />
+                        <span>Tersalin ke WA!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="size-4" aria-hidden />
+                        <span>Salin WA Keluarga</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Kolom Kanan: Panel Live Agent Trace Sticky */}
+        <div className="lg:sticky lg:top-24">
+          <LiveAgentTrace steps={traceSteps} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BigStepper({
+  icon,
+  label,
+  value,
+  detail,
+  canMinus,
+  canPlus,
+  onMinus,
+  onPlus,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  detail: string;
+  canMinus: boolean;
+  canPlus: boolean;
+  onMinus: () => void;
+  onPlus: () => void;
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+          {icon}
+          {label}
+        </span>
+        <span className="text-base font-extrabold text-navy-900">{value}</span>
+      </div>
+      <div className="mt-2.5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onMinus}
+          disabled={!canMinus}
+          aria-label={`Kurangi ${label}`}
+          className="grid size-12 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-800 transition hover:bg-navy-50 hover:text-navy-700 active:scale-95 disabled:opacity-40"
+        >
+          <Minus className="size-5" strokeWidth={2.5} aria-hidden />
+        </button>
+        <p className="min-w-0 flex-1 text-center text-xs font-medium leading-snug text-slate-500">
+          {detail}
+        </p>
+        <button
+          type="button"
+          onClick={onPlus}
+          disabled={!canPlus}
+          aria-label={`Tambah ${label}`}
+          className="grid size-12 shrink-0 place-items-center rounded-xl bg-navy-700 text-white transition hover:bg-navy-800 active:scale-95 disabled:opacity-40"
+        >
+          <Plus className="size-5" strokeWidth={2.5} aria-hidden />
+        </button>
+      </div>
+    </div>
+  );
+}

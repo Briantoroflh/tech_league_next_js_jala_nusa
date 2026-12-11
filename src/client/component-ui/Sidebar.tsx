@@ -15,7 +15,7 @@ import {
 } from "./SidebarIcons";
 
 const NAV = [
-  { href: "/", label: "Dashboard", Icon: IconDashboard },
+  { href: "/dashboard", label: "Dashboard", Icon: IconDashboard },
   { href: "/planner", label: "Perencana Melaut", Icon: IconCompass },
   { href: "/pelayaran-aktif", label: "Pelayaran Aktif", Icon: IconShip },
   { href: "/supplies-checklist", label: "Checklist Bekal", Icon: IconChecklist },
@@ -97,7 +97,7 @@ export default function Sidebar() {
         <Link
           href="/"
           className="flex items-center gap-2.5"
-          aria-label="JalaNusa, ke Dashboard"
+          aria-label="JalaNusa, kembali ke Halaman Depan"
         >
           <Image
             src={Logo}
@@ -120,7 +120,9 @@ export default function Sidebar() {
         <ul className="space-y-1.5">
           {NAV.map(({ href, label, Icon }) => {
             const active =
-              href === "/" ? pathname === "/" : pathname.startsWith(href);
+              href === "/dashboard"
+                ? pathname === "/dashboard"
+                : pathname.startsWith(href);
             return (
               <li key={href}>
                 <Link
