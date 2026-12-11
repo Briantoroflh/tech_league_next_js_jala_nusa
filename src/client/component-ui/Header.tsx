@@ -3,11 +3,9 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { ArrowLeft, Bell, Moon, Sun, Sunrise, Sunset } from "lucide-react";
 import headerImage from "@/assets/header.png";
 import { JalaNusaLogo } from "@/components/brand/jalanusa-logo";
-import { WORKSPACE_NAV } from "@/client/component-ui/Sidebar";
 import {
   PHASE_META,
   useWorkspaceTime,
@@ -38,7 +36,6 @@ const PHASE_BUTTONS: { id: DayPhase; label: string; Icon: typeof Sun }[] = [
 const PHASE_CYCLE: DayPhase[] = ["pagi", "siang", "sore", "malam"];
 
 export default function Header({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
   const { phase, isAuto, setManualPhase, resetToAuto } = useWorkspaceTime();
 
   const currentPhaseMeta =
@@ -218,38 +215,6 @@ export default function Header({ children }: { children: ReactNode }) {
           KB
         </Link>
       </div>
-
-      {/* Navigasi Mobile 3x2 simetris di dalam Header (semua menu terlihat utuh tanpa terpotong) */}
-      <nav
-        aria-label="Navigasi mobile"
-        className="relative z-10 order-4 grid w-full grid-cols-3 gap-1.5 rounded-2xl border border-white/15 bg-navy-950/45 p-1.5 backdrop-blur-xs lg:hidden"
-      >
-        {WORKSPACE_NAV.map(({ href, shortLabel, Icon }) => {
-          const active =
-            href === "/dashboard"
-              ? pathname === "/dashboard"
-              : pathname.startsWith(href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active ? "page" : undefined}
-              className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[11px] font-bold transition ${
-                active
-                  ? "bg-white text-navy-900 shadow-xs"
-                  : "text-sky-100/95 hover:bg-white/12"
-              }`}
-            >
-              <Icon
-                className={`size-3.5 shrink-0 ${
-                  active ? "text-[#ff6d00]" : "text-sky-200"
-                }`}
-              />
-              <span className="truncate">{shortLabel}</span>
-            </Link>
-          );
-        })}
-      </nav>
     </header>
   );
 }

@@ -73,6 +73,55 @@ function Waves() {
   );
 }
 
+export function MobileBottomNav() {
+  const pathname = usePathname();
+  const mobileItems = WORKSPACE_NAV.slice(0, 5);
+
+  return (
+    <nav
+      aria-label="Bottom menu navigasi mobile"
+      className="sticky bottom-0 z-40 mt-auto w-full border-t border-navy-100 bg-white/95 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(14,22,54,0.08)] backdrop-blur-md lg:hidden"
+    >
+      <ul className="mx-auto grid max-w-lg grid-cols-5 gap-1">
+        {mobileItems.map(({ href, shortLabel, Icon }) => {
+          const active =
+            href === "/dashboard"
+              ? pathname === "/dashboard"
+              : pathname.startsWith(href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition ${
+                  active
+                    ? "bg-navy-50 text-navy-800"
+                    : "text-muted hover:bg-slate-50 hover:text-ink"
+                }`}
+              >
+                <span
+                  className={`grid size-6.5 place-items-center rounded-lg transition ${
+                    active ? "bg-navy-700 text-white shadow-xs" : "text-muted"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span className="truncate">{shortLabel}</span>
+                {active && (
+                  <span
+                    className="absolute top-1 right-2 h-1.5 w-1.5 rounded-full bg-[#ff6d00]"
+                    aria-hidden="true"
+                  />
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 export default function Sidebar() {
   const pathname = usePathname();
 
