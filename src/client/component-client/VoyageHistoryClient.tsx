@@ -375,7 +375,7 @@ export default function VoyageHistoryClient() {
     <div className="min-h-screen min-w-0 flex-1 bg-page">
       <Header>
         <HeaderTitle
-          icon={<History size={42} strokeWidth={1.8} />}
+          icon={<History size={26} strokeWidth={2} />}
           title="Riwayat Pelayaran"
           subtitle="Lihat riwayat perjalanan kapal dan hasilnya."
         />

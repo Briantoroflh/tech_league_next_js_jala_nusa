@@ -27,7 +27,7 @@ export default function ActiveVoyageClient() {
     <div className="min-h-screen min-w-0 flex-1 bg-page">
       <Header>
         <HeaderTitle
-          icon={<Ship size={42} strokeWidth={1.8} />}
+          icon={<Ship size={26} strokeWidth={2} />}
           title="Pelayaran Aktif"
           subtitle="Pantau perjalanan kapal dan kelengkapan persiapan"
         />

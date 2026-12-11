@@ -36,7 +36,7 @@ export default function SuppliesChecklistClient() {
     <div className="min-h-screen min-w-0 flex-1 bg-page">
       <Header>
         <HeaderTitle
-          icon={<ClipboardCheck size={42} strokeWidth={1.8} />}
+          icon={<ClipboardCheck size={26} strokeWidth={2} />}
           title="Checklist Bekal"
           subtitle="Siapkan bekal dan alat tangkap sebelum kapal berangkat."
         />

@@ -24,7 +24,7 @@ export default function ProfilKapalPage() {
     <div className="min-h-screen min-w-0 flex-1 bg-page">
       <Header>
         <HeaderTitle
-          icon={<Ship size={34} strokeWidth={1.9} />}
+          icon={<Ship size={26} strokeWidth={2} />}
           title="Profil Kapal & Posko"
           subtitle="Identitas armada demo, kapasitas bahan bakar, dan jalur darurat"
         />

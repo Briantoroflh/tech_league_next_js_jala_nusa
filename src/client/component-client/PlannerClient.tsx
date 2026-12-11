@@ -46,7 +46,7 @@ export default function PlannerClient() {
     <div className="min-h-screen min-w-0 flex-1 bg-page">
       <Header>
         <HeaderTitle
-          icon={<Compass size={42} strokeWidth={1.8} />}
+          icon={<Compass size={26} strokeWidth={2} />}
           title="Perencana Melaut"
           subtitle="Rencanakan perjalanan yang aman dan menguntungkan"
         />
