@@ -1,26 +1,105 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f1f4fb;
+  --foreground: #0e1636;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --font-sans: var(--font-jakarta);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* Palet JalaNusa */
+  --color-navy-50: #eef3fe;
+  --color-navy-100: #dfe8fc;
+  --color-navy-200: #c3d3f7;
+  --color-navy-500: #3b5fc4;
+  --color-navy-700: #1f3c8f;
+  --color-navy-800: #1a3275;
+  --color-navy-900: #13245a;
+
+  --color-safe-50: #def4ec;
+  --color-safe-500: #16a34a;
+  --color-safe-700: #0b7f55;
+
+  --color-warn-50: #fff0d9;
+  --color-warn-500: #f59e0b;
+
+  --color-danger-50: #fdecec;
+  --color-danger-500: #dc2626;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+}
+
+/* Denyut pin GPS di kartu keselamatan */
+.jn-pin-ping::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid #ff6d00;
+  animation: jn-pin-pulse 3s ease-out infinite;
+}
+
+@keyframes jn-pin-pulse {
+  60%,
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* Gaya kartun ilustratif untuk peta global Leaflet */
+.jn-cartoon-map .leaflet-container {
+  background: linear-gradient(180deg, #bae6fd 0%, #8ecdf8 100%);
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+}
+
+.jn-cartoon-map .leaflet-tile-pane {
+  filter: saturate(1.65) contrast(1.05) brightness(1.03) hue-rotate(-6deg);
+}
+
+.jn-cartoon-map .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(4px);
+  border-top-left-radius: 8px;
+  font-size: 9px !important;
+  color: #475569 !important;
+  padding: 1px 6px !important;
+}
+
+.jn-cartoon-map .leaflet-control-attribution a {
+  color: #1f3c8f !important;
+}
+
+.jn-route-dash {
+  animation: jn-route-flow 1.4s linear infinite;
+}
+
+@keyframes jn-route-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
