@@ -3,9 +3,9 @@ import { Card, CardTitle } from "@/client/component-ui/Card";
 import { Zone, ZoneId, profit, rupiah } from "@/lib/data";
 
 const badge = {
-  AMAN: "bg-green-200/70 text-green-800",
-  WASPADA: "bg-amber-200/70 text-amber-800",
-  BAHAYA: "bg-red-200/70 text-red-700",
+  AMAN: "bg-safe-50 text-safe-700",
+  WASPADA: "bg-warn-50 text-amber-800",
+  BAHAYA: "bg-danger-50 text-danger-500",
 } as const;
 
 export default function ZoneRecommendations({
@@ -41,12 +41,12 @@ export default function ZoneRecommendations({
               disabled={z.avoided}
               onClick={() => onSelect(z.id)}
               aria-pressed={active}
-              className={`relative flex min-w-0 flex-col items-center rounded-lg border-2 px-1.5 pt-1.5 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean
-                ${active ? "border-mint-line bg-mint" : "border-line bg-slate-50"}
-                ${z.avoided ? "cursor-not-allowed border-red-200 bg-danger-soft" : "hover:border-mint-line"}`}
+              className={`relative flex min-w-0 flex-col items-center rounded-xl border-2 px-1.5 pt-2 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700
+                ${active ? "border-navy-700 bg-navy-50/75 shadow-xs" : "border-line bg-slate-50/80"}
+                ${z.avoided ? "cursor-not-allowed border-red-200 bg-danger-soft" : "hover:border-navy-200"}`}
             >
               {active && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-safe text-white">
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-safe-700 text-white shadow-xs">
                 <Check size={13} />
                 </span>
               )}

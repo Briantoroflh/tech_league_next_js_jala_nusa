@@ -47,7 +47,7 @@ export default function AgentTrace({ steps, approved, approveTime }: { steps: Tr
         </li>
       </ol>
 
-      <div className={`mt-3 flex items-center gap-3 rounded-lg border px-3 py-2 text-sm font-semibold ${approved ? "border-mint-line bg-mint text-lagoon-dark" : "border-amber-200 bg-amber-soft"}`}
+      <div className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-semibold ${approved ? "border-mint-line bg-mint text-safe-700" : "border-amber-200 bg-amber-soft text-amber-950"}`}
         role="status">
         <AlertCircle size={22} className={approved ? "text-lagoon" : "text-amber-500"} />
         {approved

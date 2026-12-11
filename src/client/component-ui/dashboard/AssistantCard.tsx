@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { Bot, ChevronRight, Send, Sparkles } from "lucide-react";
+import { ZONES, profit, rupiah } from "@/lib/data";
 
 const prompts = [
   "Cari lokasi terbaik hari ini",
@@ -9,38 +10,60 @@ const prompts = [
   "Hitung estimasi profit",
 ];
 
+function buildAssistantReply(question: string): string {
+  const lower = question.toLowerCase();
+  const safeSorted = ZONES.filter((z) => !z.avoided).sort((a, b) => profit(b) - profit(a));
+  const best = safeSorted[0] ?? ZONES[0];
+  const danger = ZONES.find((z) => z.avoided);
+
+  if (lower.includes("cuaca") || lower.includes("ombak") || lower.includes("angin")) {
+    return `Ombak Zona ${best.id} aman (${best.wave.toString().replace(".", ",")} m, angin ${best.wind} knot).${
+      danger
+        ? ` Zona ${danger.id} (${danger.wave.toString().replace(".", ",")} m) dihindari otomatis oleh AI.`
+        : ""
+    }`;
+  }
+  if (lower.includes("profit") || lower.includes("untung") || lower.includes("hitung")) {
+    return `Estimasi Zona ${best.id}: kotor ${rupiah(best.gross)} − biaya ${rupiah(best.cost)} = bersih ${rupiah(profit(best))}.`;
+  }
+  if (lower.includes("lokasi") || lower.includes("zona") || lower.includes("ikan") || lower.includes("cari")) {
+    return `Rekomendasi terbaik: Zona ${best.id} (${best.fish}) — ombak ${best.wave.toString().replace(".", ",")} m aman, potensi profit bersih ${rupiah(profit(best))}.`;
+  }
+  return `Saran JalaNusa: berangkat ke Zona ${best.id} (${best.fish}), ombak ${best.wave.toString().replace(".", ",")} m aman dengan estimasi untung bersih ${rupiah(profit(best))}.`;
+}
+
 function AssistantIllustration() {
   return (
     <svg
-      viewBox="0 0 260 160"
-      className="h-28 w-full"
+      viewBox="0 0 260 155"
+      className="h-26 w-full"
       role="img"
       aria-label="Ilustrasi asisten digital JalaNusa"
     >
       <defs>
         <linearGradient id="assistant-body" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#a5e8ff" />
-          <stop offset=".55" stopColor="#48a8f5" />
-          <stop offset="1" stopColor="#2455b7" />
+          <stop offset="0" stopColor="#bfdbfe" />
+          <stop offset=".55" stopColor="#60a5fa" />
+          <stop offset="1" stopColor="#1f3c8f" />
         </linearGradient>
       </defs>
       <circle cx="31" cy="36" r="2" fill="#ffe879" />
       <circle cx="219" cy="27" r="3" fill="#ffe879" />
       <circle cx="235" cy="87" r="2" fill="#fff" />
-      <path d="M0 126 Q54 91 111 120 T220 117 T280 104 V160 H0Z" fill="#4338ca" opacity=".8" />
-      <path d="M0 139 Q58 108 115 136 T223 132 T280 120 V160 H0Z" fill="#2563eb" opacity=".82" />
-      <path d="M56 133 65 103 85 91 169 91 192 105 205 136Z" fill="url(#assistant-body)" stroke="#d9f6ff" strokeWidth="3" />
-      <path d="M76 58 Q77 34 130 32 Q184 34 185 60 L180 104 Q172 117 130 118 Q87 117 79 104Z" fill="url(#assistant-body)" stroke="#d9f6ff" strokeWidth="4" />
-      <path d="M98 65 Q130 51 164 65 L165 91 Q130 104 96 91Z" fill="#082b56" stroke="#bcecff" strokeWidth="3" />
-      <circle cx="114" cy="78" r="5" fill="#38dcff" />
-      <circle cx="148" cy="78" r="5" fill="#38dcff" />
-      <path d="M115 96 Q130 104 147 96" fill="none" stroke="#5fe4ff" strokeWidth="3" strokeLinecap="round" />
-      <path d="M130 32 V20" stroke="#d9f6ff" strokeWidth="4" strokeLinecap="round" />
-      <circle cx="130" cy="16" r="6" fill="#fbbf24" stroke="#fff2b0" strokeWidth="2" />
-      <path d="M56 88 39 103 46 118 68 111 M203 87 222 100 214 117 192 111" fill="none" stroke="#a5e8ff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="m222 50 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#ffe879" />
-      <path d="m40 42 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#ffe879" />
-      <path d="M92 120 84 141 M166 120 176 141" stroke="#d9f6ff" strokeWidth="7" strokeLinecap="round" />
+      <path d="M0 124 Q54 91 111 118 T220 115 T280 104 V155 H0Z" fill="#1e40af" opacity=".6" />
+      <path d="M0 137 Q58 108 115 134 T223 130 T280 118 V155 H0Z" fill="#2563eb" opacity=".55" />
+      <path d="M56 131 65 101 85 89 169 89 192 103 205 134Z" fill="url(#assistant-body)" stroke="#e0f2fe" strokeWidth="3" />
+      <path d="M76 56 Q77 32 130 30 Q184 32 185 58 L180 102 Q172 115 130 116 Q87 115 79 102Z" fill="url(#assistant-body)" stroke="#e0f2fe" strokeWidth="4" />
+      <path d="M98 63 Q130 49 164 63 L165 89 Q130 102 96 89Z" fill="#0e1636" stroke="#bae6fd" strokeWidth="3" />
+      <circle cx="114" cy="76" r="5" fill="#ff9e44" />
+      <circle cx="148" cy="76" r="5" fill="#ff9e44" />
+      <path d="M115 94 Q130 102 147 94" fill="none" stroke="#93c5fd" strokeWidth="3" strokeLinecap="round" />
+      <path d="M130 30 V18" stroke="#e0f2fe" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="130" cy="14" r="6" fill="#ff6d00" stroke="#fff3c4" strokeWidth="2" />
+      <path d="M56 86 39 101 46 116 68 109 M203 85 222 98 214 115 192 109" fill="none" stroke="#bfdbfe" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m222 48 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#ffe879" />
+      <path d="m40 40 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#ffe879" />
+      <path d="M92 118 84 139 M166 118 176 139" stroke="#e0f2fe" strokeWidth="7" strokeLinecap="round" />
     </svg>
   );
 }
@@ -49,24 +72,28 @@ export default function AssistantCard() {
   const [query, setQuery] = useState("");
   const [reply, setReply] = useState("");
 
-  const submitQuestion = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!query.trim()) return;
-
-    setReply("Asisten AI belum terhubung. Gunakan Peta Cuaca Laut untuk kondisi terkini.");
+  const handleAsk = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setReply(buildAssistantReply(trimmed));
     setQuery("");
   };
 
+  const submitQuestion = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    handleAsk(query);
+  };
+
   return (
-    <section className="relative flex min-h-70 min-w-0 flex-col overflow-hidden rounded-xl border border-blue-950 bg-linear-to-b from-[#0a2b59] via-[#122d77] to-[#0b2752] p-3 text-white shadow-[0_3px_14px_rgba(12,35,75,.22)]">
-      <div className="pointer-events-none absolute inset-x-0 bottom-20 h-24 bg-[radial-gradient(ellipse_at_bottom,rgba(112,67,255,.55),transparent_68%)]" />
+    <section className="relative flex min-h-70 min-w-0 flex-col overflow-hidden rounded-2xl border border-navy-800/40 bg-linear-to-b from-[#2347a8] via-[#17327a] to-[#0e1e4f] p-3.5 text-white shadow-[0_6px_18px_rgba(14,22,54,0.18)]">
+      <div className="pointer-events-none absolute inset-x-0 bottom-16 h-24 bg-[radial-gradient(ellipse_at_bottom,rgba(255,109,0,0.22),transparent_70%)]" />
       <div className="relative z-10 flex items-center gap-2">
-        <Bot size={19} className="text-sky-300" />
+        <Bot size={19} className="text-sky-200" />
         <h2 className="text-sm font-extrabold">AI Assistant JalaNusa</h2>
         <Sparkles size={14} className="text-amber-300" />
       </div>
-      <p className="relative z-10 mt-1 text-[10px] text-blue-100/80">
-        Butuh bantuan? Saya siap membantu.
+      <p className="relative z-10 mt-0.5 text-[11px] text-sky-100/80">
+        Tanya cepat cuaca, zona aman, atau hitung untung bersih.
       </p>
 
       <div className="relative z-10 my-1">
@@ -78,47 +105,46 @@ export default function AssistantCard() {
           <button
             key={prompt}
             type="button"
-            onClick={() => {
-              setQuery(prompt);
-              setReply("");
-            }}
-            className="flex items-center gap-1.5 rounded-full border border-blue-200/10 bg-blue-950/30 px-2 py-1 text-left text-[9px] text-blue-50 transition hover:bg-blue-800/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-300"
+            onClick={() => handleAsk(prompt)}
+            className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-left text-[10px] font-semibold text-white transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-300"
           >
-            <ChevronRight size={11} className="shrink-0 text-sky-300" />
+            <ChevronRight size={11} className="shrink-0 text-[#ff9e44]" />
             {prompt}
           </button>
         ))}
       </div>
 
+      {reply && (
+        <div
+          role="status"
+          className="relative z-10 mb-2 rounded-xl border border-emerald-300/30 bg-emerald-950/50 px-2.5 py-2 text-[10.5px] leading-snug text-emerald-100"
+        >
+          {reply}
+        </div>
+      )}
+
       <form
         onSubmit={submitQuestion}
-        className="relative z-10 mt-auto flex items-center gap-1 rounded-lg border border-blue-200/20 bg-blue-950/60 p-1"
+        className="relative z-10 mt-auto flex items-center gap-1 rounded-xl border border-white/20 bg-navy-950/60 p-1"
       >
         <input
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
-            setReply("");
           }}
-          placeholder="Tanyakan sesuatu..."
+          placeholder="Tanyakan kondisi laut…"
           aria-label="Tanyakan sesuatu kepada AI Assistant"
-          className="min-w-0 flex-1 bg-transparent px-2 py-1 text-[10px] text-white outline-none placeholder:text-blue-100/60"
+          className="min-w-0 flex-1 bg-transparent px-2.5 py-1 text-[11px] text-white outline-none placeholder:text-sky-200/60"
         />
         <button
           type="submit"
           aria-label="Kirim pertanyaan"
           disabled={!query.trim()}
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-blue-600 text-white transition hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50"
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#ff6d00] text-[#0e1636] transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-45"
         >
-          <Send size={14} />
+          <Send size={13} />
         </button>
       </form>
-
-      {reply && (
-        <p role="status" className="relative z-10 mt-1 text-[9px] leading-tight text-blue-100">
-          {reply}
-        </p>
-      )}
     </section>
   );
 }

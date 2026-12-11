@@ -14,25 +14,25 @@ const actions = [
     label: "Rencanakan\nMelaut",
     href: "/planner",
     Icon: Compass,
-    tone: "bg-blue-100 text-blue-700 hover:bg-blue-200",
+    tone: "border border-navy-200/80 bg-navy-50 text-navy-800 hover:bg-navy-100",
   },
   {
     label: "Lihat\nPelayaran Aktif",
     href: "/pelayaran-aktif",
     Icon: Ship,
-    tone: "bg-violet-100 text-violet-700 hover:bg-violet-200",
+    tone: "border border-sky-200/80 bg-sky-50 text-sky-800 hover:bg-sky-100",
   },
   {
     label: "Cek Checklist",
     href: "/supplies-checklist",
     Icon: ClipboardCheck,
-    tone: "bg-emerald-100 text-emerald-700 hover:bg-emerald-200",
+    tone: "border border-emerald-200/80 bg-safe-50 text-safe-700 hover:bg-emerald-100",
   },
   {
     label: "Lihat Riwayat",
     href: "/riwayat",
     Icon: History,
-    tone: "bg-orange-100 text-orange-700 hover:bg-orange-200",
+    tone: "border border-amber-200/80 bg-amber-50 text-amber-800 hover:bg-amber-100",
   },
 ];
 
@@ -47,7 +47,7 @@ export default function QuickActions() {
           <Link
             key={label}
             href={href}
-            className={`flex min-h-22 flex-col items-center justify-center gap-2 rounded-lg px-2 py-2 text-center text-[11px] font-bold leading-tight transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean ${tone}`}
+            className={`flex min-h-22 flex-col items-center justify-center gap-2 rounded-xl px-2 py-2.5 text-center text-[11px] font-bold leading-tight transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 ${tone}`}
           >
             <Icon size={27} strokeWidth={2.2} />
             <span>

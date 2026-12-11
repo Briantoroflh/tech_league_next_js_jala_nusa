@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useMemo, useState } from "react";
 import {
   Anchor,
@@ -24,7 +23,9 @@ import {
 import Header from "@/client/component-ui/Header";
 import HeaderTitle from "@/client/component-ui/HeaderTitle";
 import { Card, CardTitle } from "@/client/component-ui/Card";
-import headerImage from "@/assets/header.png";
+import BoatIllustration from "@/client/component-ui/BoatIllustration";
+import { CartoonRoutePinMap } from "@/components/map/cartoon-zone-map";
+import { DEMO_PORT, demoZones } from "@/lib/demo-data";
 
 type VoyageStatus = "Selesai" | "Terlambat";
 
@@ -238,110 +239,17 @@ function StatusBadge({ status }: { status: VoyageStatus }) {
 }
 
 function VoyageMap({ voyage }: { voyage: Voyage }) {
+  const zoneMatch = demoZones.find((z) => voyage.zone.includes(z.id)) ?? demoZones[1];
   return (
-    <div className="relative min-h-60 overflow-hidden rounded-xl border border-blue-100 bg-[#0e5e91] sm:min-h-64">
-      <svg
-        viewBox="0 0 640 360"
-        preserveAspectRatio="xMidYMid slice"
-        className="absolute inset-0 h-full w-full"
-        role="img"
-        aria-label={`Peta rute pelayaran ${voyage.id} dari Dermaga ke ${voyage.region}`}
-      >
-        <defs>
-          <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#0d5f86" />
-            <stop offset=".55" stopColor="#0876a5" />
-            <stop offset="1" stopColor="#07598d" />
-          </linearGradient>
-          <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#6f9c5e" />
-            <stop offset="1" stopColor="#294f44" />
-          </linearGradient>
-          <pattern id="water-lines" width="70" height="44" patternUnits="userSpaceOnUse">
-            <path
-              d="M5 13c12-6 23 6 36 0s20-5 28 0M-5 34c14-6 24 6 39 0s20-5 31 0"
-              fill="none"
-              stroke="#8bd0d6"
-              strokeOpacity=".13"
-              strokeWidth="2"
-            />
-          </pattern>
-        </defs>
-        <rect width="640" height="360" fill="url(#sea)" />
-        <rect width="640" height="360" fill="url(#water-lines)" />
-        <path
-          d="M0 0h193l-21 39 24 26-38 27 26 34-39 26 19 36-32 31 17 34-43 30 10 77H0z"
-          fill="url(#land)"
-        />
-        <path
-          d="m22 13 38 24-9 31 40 22-18 29 36 24-17 39 34 19-17 31 29 28-14 40"
-          fill="none"
-          stroke="#c3bb81"
-          strokeOpacity=".66"
-          strokeWidth="4"
-        />
-        <path
-          d="M160 285C236 248 252 195 321 209s81-51 138-81"
-          fill="none"
-          stroke="#fff"
-          strokeDasharray="9 10"
-          strokeLinecap="round"
-          strokeWidth="4"
-        />
-        <circle cx="160" cy="285" r="20" fill="#0878ef" />
-        <path
-          d="M160 272v26m-8-18 8-8 8 8m-16 13h16"
-          fill="none"
-          stroke="white"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="3"
-        />
-        <path
-          d="M459 120c-9 0-16 7-16 16 0 12 16 29 16 29s16-17 16-29c0-9-7-16-16-16Z"
-          fill="#10b981"
-        />
-        <circle cx="459" cy="136" r="5" fill="white" />
-        <text
-          x="186"
-          y="292"
-          fill="white"
-          fontSize="18"
-          fontWeight="700"
-          paintOrder="stroke"
-          stroke="#102143"
-          strokeWidth="4"
-        >
-          Dermaga
-        </text>
-      </svg>
-
-      <div className="absolute left-3 top-3 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-        <span className="grid h-8 w-8 place-items-center border-b border-line text-lg font-bold text-ink">
-          +
-        </span>
-        <span className="grid h-8 w-8 place-items-center text-lg font-bold text-ink">
-          −
-        </span>
-      </div>
-      <span className="absolute bottom-3 right-3 rounded-full border border-white/30 bg-slate-950/45 px-3 py-1 text-[10px] font-semibold text-white">
-        {voyage.zone} · {voyage.region}
-      </span>
-      <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-white/90 px-2.5 py-1.5 text-[9px] font-semibold text-ink">
-        <span className="flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          Aman
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-amber-400" />
-          Waspada
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-rose-500" />
-          Bahaya
-        </span>
-      </div>
-    </div>
+    <CartoonRoutePinMap
+      portLatLng={DEMO_PORT.latLng}
+      targetLatLng={zoneMatch.latLng}
+      targetLabel={`${voyage.zone} (${voyage.catch})`}
+      showRoute={true}
+      statusColor={voyage.status === "Selesai" ? "#16a34a" : "#f59e0b"}
+      badgeText={`${voyage.zone} · ${voyage.region}`}
+      className="min-h-60 w-full rounded-2xl sm:min-h-64"
+    />
   );
 }
 
@@ -366,14 +274,8 @@ function HistoryRow({
             : "border-transparent hover:border-blue-100 hover:bg-slate-50"
         }`}
       >
-        <span className="relative h-18 overflow-hidden rounded-lg bg-blue-100">
-          <Image
-            src={headerImage}
-            alt=""
-            fill
-            sizes="76px"
-            className="object-cover object-[70%_48%]"
-          />
+        <span className="relative h-18 overflow-hidden rounded-xl bg-navy-50">
+          <BoatIllustration className="h-18 w-full" alt={`Ilustrasi ${voyage.vessel}`} />
         </span>
         <span className="min-w-0">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

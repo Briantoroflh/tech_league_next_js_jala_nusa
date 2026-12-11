@@ -13,7 +13,7 @@ export interface PlanForm {
 }
 
 const field =
-  "flex min-w-0 items-center gap-1.5 rounded-lg border border-line bg-white px-2 py-2 focus-within:border-ocean focus-within:ring-2 focus-within:ring-ocean/20";
+  "flex min-w-0 items-center gap-1.5 rounded-xl border border-line bg-white px-2.5 py-2 focus-within:border-navy-700 focus-within:ring-2 focus-within:ring-navy-700/15";
 const label = "mb-1 block text-xs font-semibold text-muted";
 
 export default function CapitalPanel({
@@ -91,7 +91,7 @@ export default function CapitalPanel({
       </div>
 
       <button onClick={onAsk} disabled={loading}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-ocean py-2.5 text-sm font-bold text-white transition hover:bg-ocean-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean disabled:opacity-70">
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#ff6d00] py-2.5 text-sm font-extrabold text-[#0e1636] shadow-sm shadow-orange-500/20 transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 disabled:opacity-70">
         <Sparkles size={18} className={loading ? "animate-pulse" : ""} />
         {loading ? "AI sedang menganalisis…" : "Tanya AI: Cari Lokasi & Ikan"}
         {!loading && <ChevronRight size={18} />}

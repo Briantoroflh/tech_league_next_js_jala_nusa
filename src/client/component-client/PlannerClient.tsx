@@ -67,7 +67,12 @@ export default function PlannerClient() {
             <CapitalPanel form={form} onChange={setForm} onAsk={askAI} loading={loading} />
             <ZoneRecommendations zones={ZONES} selected={selected} onSelect={setSelected} done={analysed} />
           </div>
-          <SeaMap zones={ZONES} selected={selected} onSelect={setSelected} />
+          <SeaMap
+            zones={ZONES}
+            selected={selected}
+            onSelect={setSelected}
+            dieselLiters={form.diesel}
+          />
           <PlanSummary
             zone={zone}
             approved={approved}

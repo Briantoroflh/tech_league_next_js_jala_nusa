@@ -45,25 +45,25 @@ export default function PlanSummary({
         </div>
       </dl>
 
-      <div className="mt-4 flex items-center gap-3 rounded-lg border border-mint-line bg-mint p-3">
+      <div className="mt-4 flex items-center gap-3 rounded-xl border border-mint-line bg-mint p-3">
         <Trophy size={34} className="shrink-0 text-amber-500" />
         <div>
-          <p className="text-xs font-bold text-lagoon-dark">Estimasi Profit Bersih</p>
-          <p className="text-2xl font-extrabold text-lagoon-dark">{rupiah(profit(zone))}</p>
+          <p className="text-xs font-bold text-safe-700">Estimasi Profit Bersih</p>
+          <p className="text-2xl font-extrabold text-safe-700">{rupiah(profit(zone))}</p>
         </div>
-        <TrendingUp size={23} className="ml-auto shrink-0 text-lagoon" />
+        <TrendingUp size={23} className="ml-auto shrink-0 text-safe-700" />
       </div>
 
       <button onClick={onApprove} disabled={approved}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-lagoon py-2.5 text-sm font-bold text-white transition hover:bg-lagoon-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon disabled:bg-safe">
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#ff6d00] py-2.5 text-sm font-extrabold text-[#0e1636] shadow-sm shadow-orange-500/20 transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 disabled:bg-safe-700 disabled:text-white disabled:shadow-none">
         <Check size={18} /> {approved ? "Rencana Disetujui" : "Setujui Rencana Melaut"}
       </button>
       <button onClick={onEdit}
-        className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-lagoon/40 py-2 text-sm font-bold hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon">
-        <RefreshCw size={16} className="text-lagoon" /> Ubah Modal
+        className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-navy-200 py-2 text-sm font-bold text-navy-800 transition hover:bg-navy-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700">
+        <RefreshCw size={16} className="text-navy-700" /> Ubah Modal
       </button>
       <button onClick={onCopy}
-        className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-ocean/30 py-2 text-xs font-semibold hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean">
+        className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-navy-100 py-2 text-xs font-semibold text-ink transition hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700">
         <MessageCircle size={18} className="shrink-0 text-safe" /> {copied ? "Tersalin ke clipboard" : "Salin Info untuk WhatsApp Keluarga"}
       </button>
     </Card>

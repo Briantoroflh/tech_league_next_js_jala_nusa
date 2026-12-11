@@ -26,7 +26,7 @@ const stats = [
     value: "Rp 18.5M",
     change: "+15%",
     Icon: Fish,
-    tone: "border-violet-100 bg-linear-to-br from-white to-violet-100 text-violet-700",
+    tone: "border-amber-200/80 bg-linear-to-br from-white to-orange-50 text-[#c2410c]",
   },
 ];
 
@@ -36,7 +36,7 @@ export default function DashboardStats() {
       {stats.map(({ label, value, change, Icon, tone }) => (
         <article
           key={label}
-          className={`flex min-h-19.5 items-center gap-3 rounded-xl border px-3 py-2.5 shadow-sm ${tone}`}
+          className={`flex min-h-19.5 items-center gap-3 rounded-2xl border px-3.5 py-3 shadow-xs ${tone}`}
         >
           <span
             className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${
@@ -58,8 +58,8 @@ export default function DashboardStats() {
         </article>
       ))}
 
-      <article className="flex min-h-19.5 items-center gap-3 rounded-xl border border-blue-100 bg-linear-to-br from-white to-blue-100 px-3 py-2.5 shadow-sm">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/70 text-blue-700">
+      <article className="flex min-h-19.5 items-center gap-3 rounded-2xl border border-navy-100 bg-linear-to-br from-white to-navy-50 px-3.5 py-3 shadow-xs">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/80 text-navy-700">
           <UsersRound size={25} fill="currentColor" />
         </span>
         <div className="min-w-0 flex-1">

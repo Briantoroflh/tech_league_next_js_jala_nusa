@@ -5,10 +5,13 @@ import type L from "leaflet";
 import { AlertTriangle, Crosshair, Globe2, Minus, Plus } from "lucide-react";
 import {
   DEMO_PORT,
+  demoZones,
   formatWave,
+  getWaveStatus,
   type DemoZone,
   type WaveStatus,
 } from "@/lib/demo-data";
+import type { Zone } from "@/lib/data";
 
 export interface ZoneEvaluationItem {
   zone: DemoZone;
@@ -22,12 +25,43 @@ export interface ZoneEvaluationItem {
   };
 }
 
+/** Konversi daftar zona ringkas dashboard/planner ke struktur peta Leaflet kartun. */
+export function adaptWorkspaceZonesToMap(
+  zones: Zone[],
+  maxRadiusKm: number,
+): ZoneEvaluationItem[] {
+  return zones.map((z) => {
+    const base = demoZones.find((d) => d.id === z.id) ?? demoZones[0];
+    const waveStatus = getWaveStatus(z.wave);
+    const blockedByDanger = Boolean(z.avoided) || waveStatus === "bahaya";
+    const reachable = maxRadiusKm >= base.distanceKm;
+
+    return {
+      zone: {
+        ...base,
+        fish: z.fish.split("&").map((part) => part.trim()),
+      },
+      result: {
+        reachable,
+        maxRadiusKm,
+        waveM: z.wave,
+        windKnot: z.wind,
+        waveStatus,
+        blockedByDanger,
+      },
+    };
+  });
+}
+
 interface CartoonZoneMapProps {
   evaluations: ZoneEvaluationItem[];
   activeZoneId: DemoZone["id"];
   maxRadiusKm: number;
   stormMode: boolean;
   onSelectZone: (zoneId: DemoZone["id"]) => void;
+  className?: string;
+  compact?: boolean;
+  titleBadge?: string;
 }
 
 const ZONE_COLORS: Record<
@@ -62,11 +96,52 @@ const ESRI_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
 const OSM_FALLBACK_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
-function fitBayBounds(map: L.Map, evaluations: ZoneEvaluationItem[], animate = false) {
+/** Pasang layer tile Esri (tanpa API key) dengan fallback otomatis ke OpenStreetMap. */
+function attachCartoonTiles(Lmod: typeof L, map: L.Map) {
+  let tileErrors = 0;
+  let activeLayer: L.TileLayer | null = null;
+
+  const attach = (url: string, attribution: string) => {
+    if (activeLayer) {
+      activeLayer.remove();
+    }
+    const layer = Lmod.tileLayer(url, {
+      maxZoom: 18,
+      attribution,
+    }).addTo(map);
+    activeLayer = layer;
+
+    if (url === ESRI_TILE_URL) {
+      layer.on("tileerror", () => {
+        tileErrors += 1;
+        if (tileErrors >= 3 && activeLayer === layer) {
+          attach(OSM_FALLBACK_URL, "&copy; OpenStreetMap contributors");
+        }
+      });
+    }
+  };
+
+  attach(ESRI_TILE_URL, "&copy; Esri &copy; OpenStreetMap");
+}
+
+function fitBayBounds(
+  map: L.Map,
+  evaluations: ZoneEvaluationItem[],
+  compact = false,
+  animate = false,
+) {
   const narrow = map.getSize().x < 440;
   map.fitBounds(getBayBoundsCoordinates(evaluations), {
-    paddingTopLeft: narrow ? [66, 74] : [86, 72],
-    paddingBottomRight: narrow ? [52, 56] : [66, 58],
+    paddingTopLeft: compact
+      ? [44, 46]
+      : narrow
+        ? [66, 74]
+        : [86, 72],
+    paddingBottomRight: compact
+      ? [38, 42]
+      : narrow
+        ? [52, 56]
+        : [66, 58],
     animate,
   });
 }
@@ -107,12 +182,12 @@ function buildZoneStickerHtml(item: ZoneEvaluationItem, isSelected: boolean): st
       display:inline-flex;
       align-items:center;
       gap:7px;
-      background:${disabled ? "rgba(255,255,255,0.9)" : "#ffffff"};
+      background:${disabled ? "rgba(255,255,255,0.92)" : "#ffffff"};
       border:${borderStyle};
       border-radius:14px;
       padding:5px 9px 5px 6px;
       box-shadow:${shadowStyle};
-      opacity:${disabled ? "0.8" : "1"};
+      opacity:${disabled ? "0.84" : "1"};
       transform:translate(-50%, -50%) scale(${isSelected ? "1.06" : "1"});
       transition:transform .18s ease, box-shadow .18s ease;
       cursor:${disabled ? "not-allowed" : "pointer"};
@@ -145,7 +220,7 @@ function buildZoneStickerHtml(item: ZoneEvaluationItem, isSelected: boolean): st
   `;
 }
 
-function buildPortStickerHtml(): string {
+function buildPortStickerHtml(label = "Dermaga"): string {
   return `
     <div style="
       display:inline-flex;
@@ -164,7 +239,7 @@ function buildPortStickerHtml(): string {
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M12 3v16M7 8h10M5 13c0 3.8 3.1 6.5 7 6.5s7-2.7 7-6.5" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/>
       </svg>
-      <span style="font-size:10.5px;font-weight:800;">Dermaga</span>
+      <span style="font-size:10.5px;font-weight:800;">${label}</span>
     </div>
   `;
 }
@@ -240,7 +315,7 @@ function drawMapOverlays(
   Lmod.marker(DEMO_PORT.latLng, {
     icon: Lmod.divIcon({
       className: "",
-      html: buildPortStickerHtml(),
+      html: buildPortStickerHtml("Dermaga"),
       iconSize: [0, 0],
       iconAnchor: [0, 0],
     }),
@@ -255,29 +330,33 @@ export function CartoonZoneMap({
   maxRadiusKm,
   stormMode,
   onSelectZone,
+  className = "min-h-[340px]",
+  compact = false,
+  titleBadge = "Peta Global · Teluk Pelabuhanratu",
 }: CartoonZoneMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const leafletRef = useRef<typeof L | null>(null);
-  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const overlayGroupRef = useRef<L.LayerGroup | null>(null);
 
   const latestRef = useRef({
     evaluations,
     activeZoneId,
     maxRadiusKm,
+    compact,
     onSelectZone,
   });
 
   useEffect(() => {
-    latestRef.current = { evaluations, activeZoneId, maxRadiusKm, onSelectZone };
-  }, [evaluations, activeZoneId, maxRadiusKm, onSelectZone]);
+    latestRef.current = { evaluations, activeZoneId, maxRadiusKm, compact, onSelectZone };
+  }, [evaluations, activeZoneId, maxRadiusKm, compact, onSelectZone]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     let cancelled = false;
+    let resizeObs: ResizeObserver | null = null;
 
     async function initMap() {
       const Lmod = (await import("leaflet")).default;
@@ -295,31 +374,8 @@ export function CartoonZoneMap({
         worldCopyJump: true,
       });
 
-      // Esri World Street Map (gratis tanpa API key) dengan fallback otomatis ke OpenStreetMap jika tile gagal dimuat
-      let tileErrors = 0;
-      const attachTileLayer = (url: string, attribution: string) => {
-        if (tileLayerRef.current) {
-          tileLayerRef.current.remove();
-        }
-        const layer = Lmod.tileLayer(url, {
-          maxZoom: 18,
-          attribution,
-        }).addTo(map);
-        tileLayerRef.current = layer;
-
-        if (url === ESRI_TILE_URL) {
-          layer.on("tileerror", () => {
-            tileErrors += 1;
-            if (tileErrors >= 3 && tileLayerRef.current === layer) {
-              attachTileLayer(OSM_FALLBACK_URL, "&copy; OpenStreetMap contributors");
-            }
-          });
-        }
-      };
-
-      attachTileLayer(ESRI_TILE_URL, "&copy; Esri &copy; OpenStreetMap");
-
-      fitBayBounds(map, latestRef.current.evaluations);
+      attachCartoonTiles(Lmod, map);
+      fitBayBounds(map, latestRef.current.evaluations, latestRef.current.compact);
 
       const overlayGroup = Lmod.layerGroup().addTo(map);
       mapRef.current = map;
@@ -333,15 +389,22 @@ export function CartoonZoneMap({
         latestRef.current.maxRadiusKm,
         (id) => latestRef.current.onSelectZone(id),
       );
+
+      if ("ResizeObserver" in window && containerRef.current) {
+        resizeObs = new ResizeObserver(() => {
+          map.invalidateSize({ animate: false });
+        });
+        resizeObs.observe(containerRef.current);
+      }
     }
 
     initMap();
 
     return () => {
       cancelled = true;
+      resizeObs?.disconnect();
       mapRef.current?.remove();
       mapRef.current = null;
-      tileLayerRef.current = null;
       overlayGroupRef.current = null;
       leafletRef.current = null;
     };
@@ -361,41 +424,61 @@ export function CartoonZoneMap({
 
   const handleResetView = () => {
     if (mapRef.current) {
-      fitBayBounds(mapRef.current, evaluations, true);
+      fitBayBounds(mapRef.current, evaluations, compact, true);
     }
   };
 
   return (
-    <div className="jn-cartoon-map relative isolate z-0 min-h-[340px] overflow-hidden rounded-2xl border-2 border-navy-200/80 bg-[#a7d8ff] shadow-inner">
+    <div
+      className={`jn-cartoon-map relative isolate z-0 overflow-hidden rounded-2xl border-2 border-navy-200/80 bg-[#a7d8ff] shadow-inner ${className}`}
+    >
       <div ref={containerRef} className="absolute inset-0 size-full" />
 
       {/* Overlay Atas: Badge Peta Global + Legenda Ombak */}
-      <div className="pointer-events-none relative z-[450] flex flex-wrap items-center justify-between gap-2 p-3">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[11px] font-bold text-slate-800 shadow-xs">
-          <Globe2 className="size-3.5 text-navy-700" aria-hidden />
-          Peta Global · Teluk Pelabuhanratu
+      <div
+        className={`pointer-events-none relative z-[450] flex flex-wrap items-center justify-between gap-2 ${
+          compact ? "p-2" : "p-3"
+        }`}
+      >
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full border border-slate-900/15 bg-white/95 font-bold text-slate-800 shadow-xs ${
+            compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
+          }`}
+        >
+          <Globe2 className={compact ? "size-3 text-navy-700" : "size-3.5 text-navy-700"} aria-hidden />
+          {titleBadge}
         </span>
 
-        <div className="flex items-center gap-2 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-slate-700 shadow-xs">
-          <span className="flex items-center gap-1">
-            <i className="size-2 rounded-full bg-safe-500" /> &lt;1,2m
-          </span>
-          <span className="flex items-center gap-1">
-            <i className="size-2 rounded-full bg-warn-500" /> 1,2–1,8m
-          </span>
-          <span className="flex items-center gap-1">
-            <i className="size-2 rounded-full bg-danger-500" /> &gt;1,8m
-          </span>
-        </div>
+        {!compact && (
+          <div className="flex items-center gap-2 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-slate-700 shadow-xs">
+            <span className="flex items-center gap-1">
+              <i className="size-2 rounded-full bg-safe-500" /> &lt;1,2m
+            </span>
+            <span className="flex items-center gap-1">
+              <i className="size-2 rounded-full bg-warn-500" /> 1,2–1,8m
+            </span>
+            <span className="flex items-center gap-1">
+              <i className="size-2 rounded-full bg-danger-500" /> &gt;1,8m
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Overlay Bawah: Peringatan Badai + Kontrol Zoom & Reset Fokus */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-7 z-[450] flex items-end justify-between gap-2">
+      <div
+        className={`pointer-events-none absolute z-[450] flex items-end justify-between gap-2 ${
+          compact ? "inset-x-2 bottom-6" : "inset-x-3 bottom-7"
+        }`}
+      >
         <div>
           {stormMode && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-slate-900 bg-danger-500 px-3 py-1 text-[11px] font-bold text-white shadow-[0_2px_0_#0f172a]">
-              <AlertTriangle className="size-3.5" aria-hidden />
-              Zona C (2,3 m) diblokir AI
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border-2 border-slate-900 bg-danger-500 font-bold text-white shadow-[0_2px_0_#0f172a] ${
+                compact ? "px-2 py-0.5 text-[10px]" : "px-3 py-1 text-[11px]"
+              }`}
+            >
+              <AlertTriangle className="size-3" aria-hidden />
+              Zona C diblokir AI
             </span>
           )}
         </div>
@@ -405,7 +488,9 @@ export function CartoonZoneMap({
             type="button"
             onClick={handleResetView}
             title="Pusatkan kembali ke Teluk Pelabuhanratu"
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-900/20 bg-white/95 px-2.5 py-1.5 text-[11px] font-bold text-navy-800 shadow-sm transition hover:bg-navy-50 active:scale-95"
+            className={`inline-flex items-center gap-1 rounded-xl border border-slate-900/20 bg-white/95 font-bold text-navy-800 shadow-sm transition hover:bg-navy-50 active:scale-95 ${
+              compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1.5 text-[11px]"
+            }`}
           >
             <Crosshair className="size-3.5" aria-hidden />
             <span className="hidden sm:inline">Fokus Teluk</span>
@@ -416,7 +501,9 @@ export function CartoonZoneMap({
               type="button"
               onClick={() => mapRef.current?.zoomOut()}
               aria-label="Perkecil peta"
-              className="grid size-8 place-items-center text-slate-700 transition hover:bg-slate-100"
+              className={`grid place-items-center text-slate-700 transition hover:bg-slate-100 ${
+                compact ? "size-7" : "size-8"
+              }`}
             >
               <Minus className="size-3.5" aria-hidden />
             </button>
@@ -425,13 +512,177 @@ export function CartoonZoneMap({
               type="button"
               onClick={() => mapRef.current?.zoomIn()}
               aria-label="Perbesar peta"
-              className="grid size-8 place-items-center text-slate-700 transition hover:bg-slate-100"
+              className={`grid place-items-center text-slate-700 transition hover:bg-slate-100 ${
+                compact ? "size-7" : "size-8"
+              }`}
             >
               <Plus className="size-3.5" aria-hidden />
             </button>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+interface CartoonRoutePinMapProps {
+  targetLatLng: [number, number];
+  targetLabel: string;
+  portLatLng?: [number, number];
+  portLabel?: string;
+  showRoute?: boolean;
+  statusColor?: string;
+  badgeText?: string;
+  className?: string;
+  zoom?: number;
+}
+
+/** Peta Leaflet gaya kartun untuk titik GPS kapal atau rute riwayat pelayaran. */
+export function CartoonRoutePinMap({
+  targetLatLng,
+  targetLabel,
+  portLatLng = DEMO_PORT.latLng,
+  portLabel = "Dermaga",
+  showRoute = false,
+  statusColor = "#16a34a",
+  badgeText,
+  className = "min-h-24",
+  zoom = 12,
+}: CartoonRoutePinMapProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const leafletRef = useRef<typeof L | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    let cancelled = false;
+    let resizeObs: ResizeObserver | null = null;
+
+    async function init() {
+      const Lmod = (await import("leaflet")).default;
+      if (cancelled || !containerRef.current) return;
+
+      leafletRef.current = Lmod;
+      const map = Lmod.map(containerRef.current, {
+        center: targetLatLng,
+        zoom,
+        minZoom: 4,
+        maxZoom: 16,
+        zoomControl: false,
+        scrollWheelZoom: false,
+      });
+
+      attachCartoonTiles(Lmod, map);
+      const group = Lmod.layerGroup().addTo(map);
+      mapRef.current = map;
+      layerGroupRef.current = group;
+
+      if ("ResizeObserver" in window && containerRef.current) {
+        resizeObs = new ResizeObserver(() => {
+          map.invalidateSize({ animate: false });
+        });
+        resizeObs.observe(containerRef.current);
+      }
+    }
+
+    init();
+
+    return () => {
+      cancelled = true;
+      resizeObs?.disconnect();
+      mapRef.current?.remove();
+      mapRef.current = null;
+      layerGroupRef.current = null;
+      leafletRef.current = null;
+    };
+    // Init once on mount; marker/route updates handled by the second effect
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const Lmod = leafletRef.current;
+    const map = mapRef.current;
+    const group = layerGroupRef.current;
+    if (!Lmod || !map || !group) return;
+
+    group.clearLayers();
+
+    if (showRoute) {
+      Lmod.polyline([portLatLng, targetLatLng], {
+        color: "#ff6d00",
+        weight: 3.5,
+        dashArray: "8 8",
+        className: "jn-route-dash",
+      }).addTo(group);
+
+      Lmod.marker(portLatLng, {
+        icon: Lmod.divIcon({
+          className: "",
+          html: buildPortStickerHtml(portLabel),
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        }),
+        interactive: false,
+      }).addTo(group);
+    } else {
+      Lmod.circle(targetLatLng, {
+        radius: 1400,
+        color: "#1f3c8f",
+        weight: 2,
+        fillColor: "#3b82f6",
+        fillOpacity: 0.2,
+      }).addTo(group);
+    }
+
+    Lmod.marker(targetLatLng, {
+      icon: Lmod.divIcon({
+        className: "",
+        html: `
+          <div style="
+            display:inline-flex;
+            align-items:center;
+            gap:5px;
+            background:#ffffff;
+            color:#0f172a;
+            border:2px solid #0f172a;
+            border-radius:12px;
+            padding:4px 9px 4px 6px;
+            box-shadow:0 3px 0 rgba(15,23,42,0.25);
+            transform:translate(-50%,-50%);
+            white-space:nowrap;
+            font-family:var(--font-jakarta),system-ui,sans-serif;
+          ">
+            <span style="width:10px;height:10px;border-radius:999px;background:${statusColor};border:1.5px solid #0f172a;"></span>
+            <span style="font-size:10.5px;font-weight:800;">${targetLabel}</span>
+          </div>
+        `,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      }),
+      zIndexOffset: 300,
+    }).addTo(group);
+
+    if (showRoute) {
+      map.fitBounds([portLatLng, targetLatLng], { padding: [36, 36], animate: false });
+    } else {
+      map.setView(targetLatLng, zoom, { animate: false });
+    }
+  }, [targetLatLng, targetLabel, portLatLng, portLabel, showRoute, statusColor, zoom]);
+
+  return (
+    <div
+      className={`jn-cartoon-map relative isolate z-0 overflow-hidden rounded-xl border border-navy-200/80 bg-[#a7d8ff] shadow-inner ${className}`}
+    >
+      <div ref={containerRef} className="absolute inset-0 size-full" />
+      {badgeText && (
+        <span className="pointer-events-none relative z-[450] m-2 inline-flex items-center gap-1.5 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-ink shadow-xs">
+          <Globe2 className="size-3 text-navy-700" aria-hidden />
+          {badgeText}
+        </span>
+      )}
     </div>
   );
 }

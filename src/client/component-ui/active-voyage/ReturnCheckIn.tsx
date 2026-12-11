@@ -73,7 +73,7 @@ export default function ReturnCheckIn({
         type="button"
         disabled={!returnConfirmed || checkedIn}
         onClick={onConfirm}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-ocean-dark px-3 py-2.5 text-xs font-bold text-white transition hover:bg-[#082b5d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#ff6d00] px-3 py-2.5 text-xs font-extrabold text-[#0e1636] shadow-sm shadow-orange-500/20 transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 disabled:cursor-not-allowed disabled:bg-safe-700 disabled:text-white disabled:opacity-65 disabled:shadow-none"
       >
         <Check size={16} />
         {checkedIn ? "Check-In Terkirim" : "Konfirmasi Check-In"}

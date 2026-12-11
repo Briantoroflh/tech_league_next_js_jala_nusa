@@ -9,34 +9,19 @@ import {
 } from "lucide-react";
 import { Card } from "@/client/component-ui/Card";
 import BoatIllustration from "@/client/component-ui/BoatIllustration";
+import { CartoonRoutePinMap } from "@/components/map/cartoon-zone-map";
 
 function LocationMap() {
   return (
-    <div className="relative h-21.5 overflow-hidden rounded-lg border border-blue-200">
-      <svg
-        viewBox="0 0 420 150"
-        preserveAspectRatio="xMidYMid slice"
-        className="h-full w-full"
-        role="img"
-        aria-label="Peta posisi terakhir kapal dekat pesisir"
-      >
-        <rect width="420" height="150" fill="#318bb2" />
-        <path d="M0 0 H168 L143 34 162 62 124 90 140 119 110 150 H0Z" fill="#5b9b61" />
-        <path d="M0 0 H120 L101 36 122 67 83 105 102 150 H0Z" fill="#74a96d" opacity=".8" />
-        <path d="M17 7 47 28 37 52 67 76 52 101 89 128" fill="none" stroke="#c7c78c" strokeWidth="3" opacity=".8" />
-        <path d="M75 5 92 24 83 52 111 71 100 97 128 115" fill="none" stroke="#d7d19c" strokeWidth="2" opacity=".75" />
-        <path d="M157 22 C199 39 223 18 257 31 S316 41 352 21" fill="none" stroke="#bce0d4" strokeWidth="2" opacity=".55" />
-        <path d="M177 111 C223 92 244 117 278 101 S341 84 390 103" fill="none" stroke="#bce0d4" strokeWidth="2" opacity=".5" />
-        <circle cx="246" cy="76" r="34" fill="#1e88e5" opacity=".25" />
-        <circle cx="246" cy="76" r="21" fill="#1e88e5" opacity=".36" />
-        <circle cx="246" cy="76" r="13" fill="#fff" />
-        <circle cx="246" cy="76" r="9" fill="#0875d1" />
-        <path d="M246 61 250 76 246 91 242 76Z" fill="#fff" />
-      </svg>
-      <span className="absolute bottom-1 left-2 rounded bg-white/85 px-1.5 py-0.5 text-[9px] font-semibold text-slate-700">
-        Pesisir utara
-      </span>
-    </div>
+    <CartoonRoutePinMap
+      targetLatLng={[-6.2345, 106.8031]}
+      targetLabel="KM Bahari 02"
+      showRoute={false}
+      statusColor="#16a34a"
+      badgeText="Sinyal Terakhir GPS"
+      className="h-28 w-full"
+      zoom={12}
+    />
   );
 }
 
@@ -102,7 +87,7 @@ export default function ActiveTripCard() {
             href="https://maps.google.com/?q=-6.2345,106.8031"
             target="_blank"
             rel="noreferrer"
-            className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-[10px] font-bold text-ocean-dark transition hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean"
+            className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-2.5 py-1.5 text-[11px] font-bold text-navy-800 transition hover:bg-navy-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
           >
             <MapPin size={14} className="text-emerald-600" />
             Lihat di Google Maps

@@ -14,26 +14,26 @@ html {
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-jakarta);
   --font-mono: var(--font-geist-mono);
   --font-jakarta: var(--font-jakarta);
 
-  /* Token Dashboard (branch frontend) */
-  --color-page: #f2f6fb;
-  --color-line: #d9e2ef;
-  --color-ink: #102143;
-  --color-muted: #596a86;
-  --color-ocean: #1265d8;
-  --color-ocean-dark: #0d3676;
-  --color-lagoon: #0c9aa6;
-  --color-lagoon-dark: #087380;
-  --color-mint: #def5ed;
-  --color-mint-line: #7ddcc0;
-  --color-safe: #16a36d;
-  --color-warn: #f4aa28;
-  --color-danger: #d93446;
-  --color-danger-soft: #fff0f1;
-  --color-amber-soft: #fff4dc;
+  /* Token Dashboard Diselaraskan dengan Design System JalaNusa */
+  --color-page: #f1f4fb;
+  --color-line: #dfe6f5;
+  --color-ink: #0e1636;
+  --color-muted: #5a698f;
+  --color-ocean: #1f3c8f;
+  --color-ocean-dark: #13245a;
+  --color-lagoon: #0b7f55;
+  --color-lagoon-dark: #086342;
+  --color-mint: #def4ec;
+  --color-mint-line: #6ed3ae;
+  --color-safe: #16a34a;
+  --color-warn: #f59e0b;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fdecec;
+  --color-amber-soft: #fff0d9;
 
   /* Palet Landing Page JalaNusa */
   --color-navy-50: #eef3fe;
@@ -63,7 +63,7 @@ body {
 }
 
 .font-dashboard {
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
   background: var(--color-page);
   color: var(--color-ink);
 }
