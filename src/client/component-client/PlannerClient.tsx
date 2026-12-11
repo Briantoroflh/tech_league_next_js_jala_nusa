@@ -50,7 +50,7 @@ export default function PlannerClient() {
           title="Perencana Melaut"
           subtitle="Rencanakan perjalanan yang aman dan menguntungkan"
         />
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+        <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:ml-auto sm:w-auto sm:justify-end sm:gap-3">
           <span className="flex items-center gap-2 rounded-full bg-emerald-950/60 px-3 py-2 text-[10px] font-semibold text-emerald-100 sm:text-xs">
             <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
             Marine API Terhubung

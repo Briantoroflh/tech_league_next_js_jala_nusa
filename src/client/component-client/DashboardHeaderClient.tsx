@@ -27,7 +27,7 @@ export default function DashboardHeaderClient() {
         subtitle={meta.subtitle}
       />
 
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+      <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:ml-auto sm:w-auto sm:justify-end sm:gap-3">
         {/* Tombol siklus fase ringkas di layar HP (< md) */}
         <button
           type="button"

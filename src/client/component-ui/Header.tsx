@@ -85,10 +85,10 @@ export default function Header({ children }: { children: ReactNode }) {
                   "radial-gradient(ellipse at 32% 72%, rgba(191, 219, 254, 0.18) 0%, transparent 36%)",
               }}
             />
-            {/* Bintang berkelip di langit malam */}
+            {/* Bintang berkelip di langit malam (preserveAspectRatio slice agar tetap proporsional) */}
             <svg
               viewBox="0 0 1200 120"
-              preserveAspectRatio="none"
+              preserveAspectRatio="xMidYMid slice"
               className="absolute inset-0 h-full w-full"
             >
               <g fill="#f8fafc">
@@ -104,19 +104,14 @@ export default function Header({ children }: { children: ReactNode }) {
                 <circle cx="975" cy="28" r="1.4" opacity="0.8" />
                 <circle cx="1090" cy="15" r="1.3" opacity="0.75" />
               </g>
-              {/* Bulan purnama bercahaya lembut di langit kiri-tengah */}
-              <defs>
-                <radialGradient id="header-night-moon-halo" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#e0f2fe" stopOpacity="0.45" />
-                  <stop offset="45%" stopColor="#93c5fd" stopOpacity="0.16" />
-                  <stop offset="100%" stopColor="#60a5fa" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-              <circle cx="385" cy="30" r="28" fill="url(#header-night-moon-halo)" />
-              <circle cx="385" cy="30" r="10.5" fill="#f1f5f9" />
-              <circle cx="382" cy="28" r="2.2" fill="#cbd5e1" opacity="0.55" />
-              <circle cx="388" cy="33" r="2.6" fill="#cbd5e1" opacity="0.45" />
             </svg>
+            {/* Bulan purnama CSS bulat presisi di semua ukuran layar */}
+            <div className="pointer-events-none absolute left-[34%] top-2.5 sm:left-[31%] sm:top-3">
+              <div className="relative flex size-6 items-center justify-center rounded-full bg-linear-to-br from-white via-slate-100 to-sky-200 shadow-[0_0_22px_rgba(191,219,254,0.75)] sm:size-7">
+                <span className="absolute left-1.5 top-1.5 size-1.5 rounded-full bg-slate-300/60" />
+                <span className="absolute bottom-1.5 right-1.5 size-2 rounded-full bg-slate-300/45" />
+              </div>
+            </div>
             {/* Sorot lampu hangat pada siluet kapal di sisi kanan */}
             <div
               className="absolute right-[26%] top-[44%] size-6 rounded-full bg-amber-200/45 blur-md"

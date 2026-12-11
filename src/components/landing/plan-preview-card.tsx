@@ -32,7 +32,7 @@ export function PlanPreviewCard() {
         </div>
       </div>
 
-      <dl className="mt-4 grid grid-cols-3 gap-2">
+      <dl className="mt-4 grid grid-cols-1 gap-2 min-[390px]:grid-cols-3">
         <Stat icon={<Fish className="size-4" />} label="Target" value={plan.targets.join(" & ")} />
         <Stat icon={<Wind className="size-4" />} label="Angin" value={`${plan.windKnot} knot`} />
         <Stat

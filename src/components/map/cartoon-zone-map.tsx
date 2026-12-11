@@ -133,24 +133,62 @@ function fitBayBounds(
   const narrow = map.getSize().x < 440;
   map.fitBounds(getBayBoundsCoordinates(evaluations), {
     paddingTopLeft: compact
-      ? [44, 46]
+      ? [28, 34]
       : narrow
         ? [66, 74]
         : [86, 72],
     paddingBottomRight: compact
-      ? [38, 42]
+      ? [28, 30]
       : narrow
         ? [52, 56]
         : [66, 58],
+    maxZoom: compact ? 11 : 12,
     animate,
   });
 }
 
 /** Marker stiker bergaya kartun untuk zona tangkap. */
-function buildZoneStickerHtml(item: ZoneEvaluationItem, isSelected: boolean): string {
+function buildZoneStickerHtml(
+  item: ZoneEvaluationItem,
+  isSelected: boolean,
+  compact = false,
+): string {
   const { zone, result } = item;
   const color = ZONE_COLORS[result.waveStatus];
   const disabled = result.blockedByDanger || !result.reachable;
+
+  if (compact && !isSelected) {
+    return `
+      <div style="
+        display:inline-flex;
+        align-items:center;
+        gap:4px;
+        background:${disabled ? "rgba(255,255,255,0.9)" : "#ffffff"};
+        border:2px solid ${disabled ? "#94a3b8" : "#0f172a"};
+        border-radius:999px;
+        padding:3px 7px 3px 4px;
+        box-shadow:0 2px 0 rgba(15,23,42,0.2);
+        transform:translate(-50%, -50%);
+        cursor:${disabled ? "not-allowed" : "pointer"};
+        white-space:nowrap;
+        font-family:var(--font-jakarta),system-ui,sans-serif;
+      ">
+        <span style="
+          display:grid;
+          place-items:center;
+          width:18px;
+          height:18px;
+          border-radius:999px;
+          background:${color.pinBg};
+          color:${color.pinText};
+          border:1.5px solid #0f172a;
+          font-size:10px;
+          font-weight:800;
+        ">${zone.id}</span>
+        <span style="font-size:10px;font-weight:800;color:#0f172a;">${formatWave(result.waveM)}</span>
+      </div>
+    `;
+  }
 
   const fishSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M20 12c-3-4.5-7.5-5.5-11.5-2.8L4 6.5v11l4.5-2.7C12.5 17.5 17 16.5 20 12Z" fill="${color.pinBg}" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
@@ -181,14 +219,14 @@ function buildZoneStickerHtml(item: ZoneEvaluationItem, isSelected: boolean): st
     <div style="
       display:inline-flex;
       align-items:center;
-      gap:7px;
+      gap:${compact ? "5px" : "7px"};
       background:${disabled ? "rgba(255,255,255,0.92)" : "#ffffff"};
       border:${borderStyle};
-      border-radius:14px;
-      padding:5px 9px 5px 6px;
+      border-radius:${compact ? "12px" : "14px"};
+      padding:${compact ? "4px 7px 4px 5px" : "5px 9px 5px 6px"};
       box-shadow:${shadowStyle};
       opacity:${disabled ? "0.84" : "1"};
-      transform:translate(-50%, -50%) scale(${isSelected ? "1.06" : "1"});
+      transform:translate(-50%, -50%) scale(${isSelected && !compact ? "1.06" : "1"});
       transition:transform .18s ease, box-shadow .18s ease;
       cursor:${disabled ? "not-allowed" : "pointer"};
       white-space:nowrap;
@@ -197,22 +235,22 @@ function buildZoneStickerHtml(item: ZoneEvaluationItem, isSelected: boolean): st
       <span style="
         display:grid;
         place-items:center;
-        width:24px;
-        height:24px;
+        width:${compact ? "20px" : "24px"};
+        height:${compact ? "20px" : "24px"};
         border-radius:999px;
         background:${color.pinBg};
         color:${color.pinText};
         border:2px solid #0f172a;
-        font-size:11px;
+        font-size:${compact ? "10px" : "11px"};
         font-weight:800;
         flex-shrink:0;
       ">${zone.id}</span>
       <span style="line-height:1.15;">
-        <span style="display:flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;color:#0f172a;">
+        <span style="display:flex;align-items:center;gap:4px;font-size:${compact ? "10.5px" : "11.5px"};font-weight:800;color:#0f172a;">
           <span>${zone.code}</span>
           ${result.blockedByDanger ? stormSvg : fishSvg}
         </span>
-        <span style="display:block;font-size:10px;font-weight:600;color:#475569;margin-top:1px;">
+        <span style="display:block;font-size:${compact ? "9px" : "10px"};font-weight:600;color:#475569;margin-top:1px;">
           ${subtitle}
         </span>
       </span>
@@ -252,6 +290,7 @@ function drawMapOverlays(
   activeZoneId: DemoZone["id"],
   maxRadiusKm: number,
   onSelect: (zoneId: DemoZone["id"]) => void,
+  compact = false,
 ) {
   group.clearLayers();
 
@@ -297,7 +336,7 @@ function drawMapOverlays(
     const marker = Lmod.marker(zone.latLng, {
       icon: Lmod.divIcon({
         className: "",
-        html: buildZoneStickerHtml(item, isSelected),
+        html: buildZoneStickerHtml(item, isSelected, compact),
         iconSize: [0, 0],
         iconAnchor: [0, 0],
       }),
@@ -388,11 +427,13 @@ export function CartoonZoneMap({
         latestRef.current.activeZoneId,
         latestRef.current.maxRadiusKm,
         (id) => latestRef.current.onSelectZone(id),
+        latestRef.current.compact,
       );
 
       if ("ResizeObserver" in window && containerRef.current) {
         resizeObs = new ResizeObserver(() => {
           map.invalidateSize({ animate: false });
+          fitBayBounds(map, latestRef.current.evaluations, latestRef.current.compact);
         });
         resizeObs.observe(containerRef.current);
       }
@@ -419,8 +460,9 @@ export function CartoonZoneMap({
       activeZoneId,
       maxRadiusKm,
       (id) => latestRef.current.onSelectZone(id),
+      compact,
     );
-  }, [evaluations, activeZoneId, maxRadiusKm]);
+  }, [evaluations, activeZoneId, maxRadiusKm, compact]);
 
   const handleResetView = () => {
     if (mapRef.current) {

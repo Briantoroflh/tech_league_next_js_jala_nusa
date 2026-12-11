@@ -31,7 +31,7 @@ export default function ActiveVoyageClient() {
           title="Pelayaran Aktif"
           subtitle="Pantau perjalanan kapal dan kelengkapan persiapan"
         />
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+        <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:ml-auto sm:w-auto sm:justify-end sm:gap-3">
           <div className="flex items-center gap-2 rounded-full border border-emerald-200/15 bg-emerald-950/55 px-3 py-1.5 sm:min-w-45 sm:px-4">
             <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
             <span className="min-w-0">
