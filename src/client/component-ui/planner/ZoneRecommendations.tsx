@@ -32,7 +32,7 @@ export default function ZoneRecommendations({
         Rekomendasi Zona
       </CardTitle>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2 min-[440px]:grid-cols-3">
         {zones.map((z) => {
           const active = z.id === selected;
           return (

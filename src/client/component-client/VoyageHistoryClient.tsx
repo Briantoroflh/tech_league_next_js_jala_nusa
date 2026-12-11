@@ -268,7 +268,7 @@ function HistoryRow({
         type="button"
         aria-pressed={selected}
         onClick={onSelect}
-        className={`grid w-full grid-cols-[76px_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border p-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean ${
+        className={`grid w-full grid-cols-[60px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-xl border p-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean sm:grid-cols-[76px_minmax(0,1fr)_auto] ${
           selected
             ? "border-ocean bg-blue-50/80 shadow-sm"
             : "border-transparent hover:border-blue-100 hover:bg-slate-50"
@@ -295,8 +295,8 @@ function HistoryRow({
             {voyage.catch}
           </span>
         </span>
-        <span className="flex items-center gap-2">
-          <span className="text-right">
+        <span className="col-span-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 sm:col-span-1 sm:justify-end sm:border-t-0 sm:pt-0">
+          <span className="text-left sm:text-right">
             <span className="block text-sm font-extrabold text-ink">
               {formatRupiah(voyage.profit)}
             </span>

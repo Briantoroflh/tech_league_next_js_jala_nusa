@@ -33,8 +33,8 @@ export default function CapitalPanel({
     <Card className="p-2!">
       <CardTitle icon={<Ship size={21} />}>Modal &amp; Kapal</CardTitle>
 
-      <div className="grid grid-cols-[1.45fr_1fr_1fr] gap-2">
-        <div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1.45fr_1fr_1fr]">
+        <div className="col-span-2 sm:col-span-1">
           <label className={label} htmlFor="kapal">Profil Kapal</label>
           <div className={field}>
             <Ship size={20} className="text-ocean-dark" />
@@ -67,7 +67,7 @@ export default function CapitalPanel({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-[1fr_1.2fr] gap-2">
+      <div className="mt-3 grid grid-cols-1 gap-2 min-[380px]:grid-cols-[1fr_1.2fr]">
         <div>
           <label className={label} htmlFor="jam">Jam Berangkat</label>
           <div className={field}>

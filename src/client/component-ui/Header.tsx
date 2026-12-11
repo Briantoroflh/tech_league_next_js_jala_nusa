@@ -135,11 +135,11 @@ export default function Header({ children }: { children: ReactNode }) {
         <ArrowLeft size={14} className="text-sky-100" />
       </Link>
 
-      <div className="relative z-10 flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="relative z-10 order-3 flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2 sm:order-none sm:w-auto sm:flex-1">
         {children}
       </div>
 
-      <div className="relative z-10 ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
+      <div className="relative z-10 order-2 ml-auto flex shrink-0 items-center gap-2 sm:order-none sm:gap-2.5">
         {/* Pengalih cepat suasana Pagi / Siang / Senja / Malam */}
         <div
           className="hidden items-center gap-0.5 rounded-full border border-white/20 bg-navy-950/55 p-0.5 backdrop-blur-md md:inline-flex"
