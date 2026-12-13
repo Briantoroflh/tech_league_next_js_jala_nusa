@@ -75,6 +75,16 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"
 
 > **Catatan:** Saat menjalankan dengan Docker Compose, service `app` otomatis membentuk `DATABASE_URL` menggunakan hostname internal `db:5432` dari nilai `POSTGRES_USER`, `POSTGRES_PASSWORD`, dan `POSTGRES_DB`. Nilai `DATABASE_URL` dengan `localhost:5432` di `.env` digunakan untuk perintah CLI lokal seperti `drizzle-kit`.
 
+### Neon PostgreSQL & Object Storage
+
+Aplikasi menggunakan `DATABASE_URL` yang pooled untuk query runtime dan
+`DATABASE_URL_UNPOOLED` untuk operasi skema Drizzle. Neon CLI mengisi kedua
+variabel tersebut beserta kredensial object storage `AWS_*` ke `.env` di root
+project. Bucket privat `uploads` hanya diakses dari kode server melalui
+`src/server/storage.ts`; jangan pernah mengekspos kredensial storage ke browser.
+`GET /api/health` memeriksa kedua layanan Neon dan mengembalikan HTTP `200` jika
+keduanya dapat diakses.
+
 ---
 
 ### 3. Menjalankan Project
