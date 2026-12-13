@@ -43,6 +43,8 @@ export const openApiDocument = {
     "/api/auth/sign-up/email": {
       post: {
         summary: "Create an account with email and password",
+        description:
+          "Creates the Better Auth account and synchronizes the submitted name, email, and optional profile fields to the application users table. The application role is assigned separately.",
         operationId: "signUpWithEmail",
         requestBody: {
           required: true,
@@ -151,6 +153,32 @@ export const openApiDocument = {
           name: { type: "string" },
           email: { type: "string", format: "email" },
           password: { type: "string", format: "password" },
+          phoneNumber: {
+            type: "string",
+            maxLength: 20,
+            description: "Optional phone number.",
+          },
+          address: { type: "string", description: "Optional address." },
+          gender: {
+            type: "string",
+            maxLength: 20,
+            description: "Optional gender.",
+          },
+          age: {
+            type: "integer",
+            minimum: 0,
+            maximum: 150,
+            description: "Optional age in years.",
+          },
+          nik: {
+            type: "string",
+            pattern: "^\\d{16}$",
+            description: "Optional 16-digit Indonesian identity number.",
+          },
+          photoUser: {
+            type: "string",
+            description: "Optional user photo URL or storage key.",
+          },
         },
         required: ["name", "email", "password"],
       },
