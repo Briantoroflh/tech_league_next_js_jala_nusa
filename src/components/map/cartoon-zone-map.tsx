@@ -294,14 +294,26 @@ function drawMapOverlays(
 ) {
   group.clearLayers();
 
-  // 1) Radius jangkauan BBM dari Dermaga Pelabuhanratu
+  // 1) Radius jangkauan BBM + cincin radar jarak dari Dermaga Pelabuhanratu
+  for (const factor of [0.45, 0.72]) {
+    Lmod.circle(DEMO_PORT.latLng, {
+      radius: maxRadiusKm * 1000 * factor,
+      color: "#0e7490",
+      weight: 1,
+      dashArray: "3 5",
+      fill: false,
+      opacity: 0.35,
+      interactive: false,
+    }).addTo(group);
+  }
+
   Lmod.circle(DEMO_PORT.latLng, {
     radius: maxRadiusKm * 1000,
     color: "#1f3c8f",
     weight: 2,
     dashArray: "7 6",
-    fillColor: "#ffffff",
-    fillOpacity: 0.16,
+    fillColor: "#06b6d4",
+    fillOpacity: 0.12,
     interactive: false,
   }).addTo(group);
 

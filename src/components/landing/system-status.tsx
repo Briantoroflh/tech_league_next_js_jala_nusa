@@ -10,13 +10,21 @@ const icons = {
   tpi: RefreshCw,
 } as const;
 
+const defaultMetric: Record<string, string> = {
+  meteo: "120 ms · Teluk Timur",
+  telegram: "Terkoneksi · Posko Pelabuhanratu",
+  tpi: "Updated 2m ago",
+};
+
 export function SystemStatus() {
   const [checking, setChecking] = useState(false);
   const [liveWave, setLiveWave] = useState<string | null>(null);
+  const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
 
   const handleCheckLive = async () => {
     setChecking(true);
+    const t0 = performance.now();
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 4500);
@@ -25,14 +33,18 @@ export function SystemStatus() {
         { signal: controller.signal },
       );
       clearTimeout(timeout);
+      setLatencyMs(Math.max(12, Math.round(performance.now() - t0)));
       if (res.ok) {
         const data = (await res.json()) as { current?: { wave_height?: number } };
         const h = data.current?.wave_height;
-        setLiveWave(typeof h === "number" ? `Live ombak Teluk Timur: ${formatWave(h)}` : "API merespons 200 OK");
+        setLiveWave(
+          typeof h === "number" ? `Live ombak Teluk Timur: ${formatWave(h)}` : "API merespons 200 OK",
+        );
       } else {
         setLiveWave("Fallback simulasi: ombak 0,7 m");
       }
     } catch {
+      setLatencyMs(null);
       setLiveWave("Mode demo offline: simulasi ombak 0,7 m");
     } finally {
       const now = new Date();
@@ -68,7 +80,7 @@ export function SystemStatus() {
           type="button"
           onClick={handleCheckLive}
           disabled={checking}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-3 py-1.5 text-xs font-bold text-navy-800 transition hover:bg-navy-100 disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-3.5 py-1.5 text-xs font-bold text-navy-800 transition hover:bg-navy-100 disabled:opacity-60"
         >
           {checking ? (
             <Loader2 className="size-3.5 animate-spin" aria-hidden />
@@ -83,20 +95,22 @@ export function SystemStatus() {
         {systemStatus.map((s) => {
           const Icon = icons[s.id];
           const online = s.state === "online";
+          const subText =
+            s.id === "meteo" && latencyMs !== null ? `${latencyMs} ms · Live` : defaultMetric[s.id];
           return (
             <li
               key={s.id}
-              className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5"
+              className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/75 p-3.5"
             >
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-navy-700 shadow-xs">
                 <Icon className="size-[18px]" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold leading-snug text-slate-900">{s.label}</p>
-                <p className="mt-0.5 text-xs leading-snug text-slate-500">{s.detail}</p>
+                <p className="truncate text-sm font-bold leading-snug text-slate-900">{s.label}</p>
+                <p className="mt-0.5 truncate text-xs leading-snug text-slate-500">{subText}</p>
               </div>
               <span
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold uppercase tracking-wide ${
                   online ? "bg-safe-50 text-safe-700" : "bg-danger-50 text-danger-500"
                 }`}
               >

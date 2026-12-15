@@ -266,7 +266,7 @@ export function MaritimeScene({ rightSlot }: MaritimeSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const simRef = useRef({
-    timeOfDay: 0.256,
+    timeOfDay: 0.9,
     isPlaying: true,
     elapsed: 0,
     waveAmp: 1.0,
@@ -1467,16 +1467,16 @@ export function MaritimeScene({ rightSlot }: MaritimeSceneProps) {
     >
       <canvas ref={canvasRef} aria-hidden className="absolute inset-0 block size-full" />
 
-      <div className="pointer-events-none relative z-10 mx-auto w-full max-w-[1440px] px-4 pb-44 pt-24 sm:px-8 sm:pb-48 sm:pt-28 lg:px-12 lg:pb-40 lg:pt-24">
+      <div className="pointer-events-none relative z-10 mx-auto w-full max-w-[1440px] px-4 pb-28 pt-24 sm:px-8 sm:pb-32 sm:pt-28 lg:px-12 lg:pb-24 lg:pt-24">
         <div className="grid gap-8 lg:grid-cols-[1.12fr_0.88fr] lg:items-center lg:gap-12">
           <div>
             <h1
               id="hero-title"
-              className="text-[34px] font-extrabold leading-[1.06] tracking-[-0.025em] [text-shadow:0_4px_24px_rgba(10,22,56,0.3)] sm:text-5xl xl:text-[56px]"
+              className="text-[34px] font-extrabold leading-[1.06] tracking-[-0.025em] [text-shadow:0_4px_24px_rgba(10,22,56,0.38)] sm:text-5xl xl:text-[56px]"
             >
               Melaut Lebih Aman,
               <br />
-              Incar Ikan Paling Cuan.
+              Incar <span className="text-[#ffa94d]">Ikan Paling Cuan.</span>
             </h1>
 
             <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/95 [text-shadow:0_2px_14px_rgba(10,22,56,0.28)] sm:text-lg">
