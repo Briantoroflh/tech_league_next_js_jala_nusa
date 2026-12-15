@@ -224,72 +224,98 @@ export function TideForecastCard({
       </div>
 
       {/* Ringkasan Kondisi Jam Terpilih */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/75 px-4 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
-              <Clock3 className="size-3.5 text-navy-700" aria-hidden />
-              Pukul {analysis.current.timeLabel} WIB
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-navy-50 px-2 py-0.5 text-[10.5px] font-bold text-navy-700">
-              {analysis.trend.includes("Naik") || analysis.trend.includes("Puncak") ? (
-                <ArrowUpRight className="size-3" aria-hidden />
-              ) : (
-                <ArrowDownRight className="size-3" aria-hidden />
-              )}
-              {analysis.trend}
+      {compact ? (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${statusTone}`}>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+              <Anchor className="size-3.5 shrink-0" aria-hidden />
+              <span>{analysis.estuaryMessage}</span>
             </span>
           </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold text-navy-900">
-              {formatMeter(analysis.current.depthM)}
-            </span>
-            <span
-              className={`text-[11px] font-semibold ${
-                effectiveWaveM >= 1.6 ? "text-amber-700" : "text-slate-500"
-              }`}
-            >
-              (Ombak {effectiveWaveM.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m
-              {waveSimulated ? " · Simulasi" : ""})
-            </span>
-          </div>
-        </div>
 
-        <div className={`rounded-2xl border px-4 py-3 ${statusTone}`}>
-          <span className="flex items-center gap-1.5 text-xs font-bold">
-            <Anchor className="size-3.5" aria-hidden />
-            Kondisi Alur Muara
-          </span>
-          <p className="mt-1 text-xs font-semibold leading-snug sm:text-[13px]">
-            {analysis.estuaryMessage}
-          </p>
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200/80 bg-slate-50/75 px-3 py-2 text-xs">
+            <div>
+              <span className="block text-[10px] font-semibold text-slate-500">Pasang Tertinggi</span>
+              <strong className="text-xs font-extrabold text-navy-800">
+                {analysis.highest.timeLabel} ({formatMeter(analysis.highest.depthM)})
+              </strong>
+            </div>
+            <div className="border-l border-slate-200 pl-2.5">
+              <span className="block text-[10px] font-semibold text-slate-500">Surut Terendah</span>
+              <strong className="text-xs font-extrabold text-amber-700">
+                {analysis.lowest.timeLabel} ({formatMeter(analysis.lowest.depthM)})
+              </strong>
+            </div>
+          </div>
         </div>
+      ) : (
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/75 px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+                <Clock3 className="size-3.5 text-navy-700" aria-hidden />
+                Pukul {analysis.current.timeLabel} WIB
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-navy-50 px-2 py-0.5 text-[10.5px] font-bold text-navy-700">
+                {analysis.trend.includes("Naik") || analysis.trend.includes("Puncak") ? (
+                  <ArrowUpRight className="size-3" aria-hidden />
+                ) : (
+                  <ArrowDownRight className="size-3" aria-hidden />
+                )}
+                {analysis.trend}
+              </span>
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="text-2xl font-extrabold text-navy-900">
+                {formatMeter(analysis.current.depthM)}
+              </span>
+              <span
+                className={`text-[11px] font-semibold ${
+                  effectiveWaveM >= 1.6 ? "text-amber-700" : "text-slate-500"
+                }`}
+              >
+                (Ombak {effectiveWaveM.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m
+                {waveSimulated ? " · Simulasi" : ""})
+              </span>
+            </div>
+          </div>
 
-        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/75 px-3.5 py-3 text-xs">
-          <div>
-            <span className="block text-[10.5px] font-semibold text-slate-500">
-              Pasang Tertinggi
+          <div className={`rounded-2xl border px-4 py-3 ${statusTone}`}>
+            <span className="flex items-center gap-1.5 text-xs font-bold">
+              <Anchor className="size-3.5" aria-hidden />
+              Kondisi Alur Muara
             </span>
-            <strong className="mt-0.5 block text-sm font-extrabold text-navy-800">
-              {analysis.highest.timeLabel}
-            </strong>
-            <span className="text-[11px] font-semibold text-safe-700">
-              {formatMeter(analysis.highest.depthM)}
-            </span>
+            <p className="mt-1 text-xs font-semibold leading-snug sm:text-[13px]">
+              {analysis.estuaryMessage}
+            </p>
           </div>
-          <div className="border-l border-slate-200 pl-3">
-            <span className="block text-[10.5px] font-semibold text-slate-500">
-              Surut Terendah
-            </span>
-            <strong className="mt-0.5 block text-sm font-extrabold text-slate-800">
-              {analysis.lowest.timeLabel}
-            </strong>
-            <span className="text-[11px] font-semibold text-amber-700">
-              {formatMeter(analysis.lowest.depthM)}
-            </span>
+
+          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/75 px-3.5 py-3 text-xs">
+            <div>
+              <span className="block text-[10.5px] font-semibold text-slate-500">
+                Pasang Tertinggi
+              </span>
+              <strong className="mt-0.5 block text-sm font-extrabold text-navy-800">
+                {analysis.highest.timeLabel}
+              </strong>
+              <span className="text-[11px] font-semibold text-safe-700">
+                {formatMeter(analysis.highest.depthM)}
+              </span>
+            </div>
+            <div className="border-l border-slate-200 pl-3">
+              <span className="block text-[10.5px] font-semibold text-slate-500">
+                Surut Terendah
+              </span>
+              <strong className="mt-0.5 block text-sm font-extrabold text-slate-800">
+                {analysis.lowest.timeLabel}
+              </strong>
+              <span className="text-[11px] font-semibold text-amber-700">
+                {formatMeter(analysis.lowest.depthM)}
+              </span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Animasi Kapal & Tinggi Permukaan Air Muara Real-Time */}
       <div className="mt-4">
@@ -419,7 +445,7 @@ export function TideForecastCard({
           })}
 
           {/* Pill tinggi air tepat di atas titik aktif */}
-          <g transform={`translate(${Math.max(padL + 40, Math.min(chartW - padR - 40, selX))}, ${Math.max(15, selY - 12)})`}>
+          <g transform={`translate(${Math.max(padL + 40, Math.min(chartW - padR - 40, selX))}, ${Math.max(15, selY - 17)})`}>
             <rect
               x="-38"
               y="-12"
@@ -433,7 +459,7 @@ export function TideForecastCard({
               y="0.5"
               textAnchor="middle"
               fontSize="10"
-              fontWeight="800"
+              fontWeight="700"
               fill="#ffffff"
             >
               {analysis.current.timeLabel} · {formatMeter(analysis.current.depthM)}

@@ -6,13 +6,12 @@ import {
   CheckCircle2,
   ClipboardCheck,
   CloudRain,
-  Compass,
   Fish,
   ShieldAlert,
   ShieldCheck,
   Square,
   Volume2,
-  Wallet,
+  Waves,
 } from "lucide-react";
 import { useChecklist } from "@/client/component-client/ChecklistProvider";
 import {
@@ -46,8 +45,8 @@ interface DashboardStatsProps {
   isSpeaking: boolean;
   onToggleSpeak: () => void;
   speechMessage: string | null;
-  onJumpToMap: () => void;
   tripCheckedIn: boolean;
+  onToggleCheckIn: () => void;
 }
 
 export default function DashboardStats({
@@ -57,239 +56,171 @@ export default function DashboardStats({
   isSpeaking,
   onToggleSpeak,
   speechMessage,
-  onJumpToMap,
   tripCheckedIn,
+  onToggleCheckIn,
 }: DashboardStatsProps) {
   const { checkedItems } = useChecklist();
   const totalChecklist = checkedItems.length;
   const readyCount = checkedItems.filter(Boolean).length;
-  const remainingCount = Math.max(0, totalChecklist - readyCount);
-  const allReady = remainingCount === 0;
+  const allReady = readyCount >= totalChecklist;
 
   const isStorm = stormMode || recommended.result.waveStatus !== "aman";
 
   return (
-    <section aria-label="Ringkasan keputusan melaut hari ini" className="space-y-3">
-      {/* Banner Jawaban Utama untuk Nelayan (1 Pandangan Langsung Paham) */}
-      <div
-        className={`relative overflow-hidden rounded-2xl border p-4 shadow-xs transition-colors sm:p-5 ${
-          isStorm
-            ? "border-amber-300 bg-linear-to-br from-amber-50 via-white to-orange-50/70"
-            : "border-emerald-200 bg-linear-to-br from-emerald-50/90 via-white to-sky-50/60"
-        }`}
-      >
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${
-                  isStorm
-                    ? "bg-amber-500 text-[#0e1636]"
-                    : "bg-emerald-600 text-white"
-                }`}
-              >
-                {isStorm ? (
-                  <ShieldAlert className="size-4" aria-hidden="true" />
-                ) : (
-                  <ShieldCheck className="size-4" aria-hidden="true" />
-                )}
-                {isStorm ? "CUACA AGAK KASAR · PILIH ZONA TERDEKAT" : "HARI INI AMAN MELAUT"}
-              </span>
+    <section
+      aria-label="Ringkasan melaut hari ini"
+      className={`rounded-3xl border bg-white p-4 shadow-xs sm:p-5 ${
+        isStorm
+          ? "border-amber-300 bg-linear-to-b from-amber-50/70 via-white to-white"
+          : "border-emerald-200/90 bg-linear-to-b from-emerald-50/60 via-white to-white"
+      }`}
+    >
+      {/* Baris Status + Alat Bantu Singkat */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${
+            isStorm
+              ? "bg-amber-500 text-[#0e1636]"
+              : "bg-emerald-600 text-white"
+          }`}
+        >
+          {isStorm ? (
+            <ShieldAlert className="size-4" aria-hidden="true" />
+          ) : (
+            <ShieldCheck className="size-4" aria-hidden="true" />
+          )}
+          {isStorm ? "WASPADA · PILIH ZONA TERDEKAT" : "AMAN MELAUT HARI INI"}
+        </span>
 
-              <span className="inline-flex items-center gap-1 rounded-full border border-navy-200/80 bg-white px-2.5 py-1 text-[11px] font-bold text-navy-800">
-                Kapal KM Bahari 02 · {tripCheckedIn ? "Sudah Bersandar" : "Siap Jalan"}
-              </span>
-            </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleSpeak}
+            aria-pressed={isSpeaking}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 ${
+              isSpeaking
+                ? "border-navy-700 bg-navy-700 text-white"
+                : "border-slate-200 bg-white text-navy-800 hover:bg-slate-50"
+            }`}
+          >
+            {isSpeaking ? (
+              <Square className="size-3 fill-current" aria-hidden="true" />
+            ) : (
+              <Volume2 className="size-3.5 text-[#ff6d00]" aria-hidden="true" />
+            )}
+            <span>{isSpeaking ? "Stop" : "Dengar"}</span>
+          </button>
 
-            <h2 className="mt-2.5 text-lg font-extrabold leading-snug text-ink sm:text-xl">
-              {isStorm ? (
-                <>
-                  Hindari laut lepas, pindah ke{" "}
-                  <span className="text-navy-700">
-                    {recommended.zone.code} ({recommended.zone.name})
-                  </span>
-                </>
-              ) : (
-                <>
-                  Tujuan terbaik hari ini:{" "}
-                  <span className="text-emerald-700">
-                    {recommended.zone.code} ({recommended.zone.name})
-                  </span>
-                </>
-              )}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={stormMode}
+            onClick={onToggleStorm}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 ${
+              stormMode
+                ? "border-amber-500 bg-amber-100 text-amber-900"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <CloudRain className="size-3.5" aria-hidden="true" />
+            <span>{stormMode ? "Cuaca Buruk: On" : "Uji Cuaca"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Inti Jawaban: Tujuan + Estimasi Hasil + 3 Info Singkat */}
+      <div className="mt-3.5 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div>
+          <p className="text-xs font-semibold text-slate-500">
+            {isStorm ? "Saran aman saat ombak naik:" : "Saran terbaik untuk KM Bahari 02:"}
+          </p>
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
+              {recommended.zone.code} ({recommended.zone.name})
             </h2>
-
-            <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-              Ombak <strong className="text-ink">{formatWave(recommended.result.waveM)}</strong> · Target{" "}
-              <strong className="text-ink">{recommended.zone.fish.join(" & ")}</strong> · Perkiraan untung bersih{" "}
-              <strong className="text-emerald-700">
-                {formatRupiah(recommended.result.netProfit)}
-              </strong>{" "}
-              (sudah dipotong solar &amp; es).
-            </p>
+            <span className="text-lg font-extrabold text-emerald-700 sm:text-xl">
+              {formatRupiah(recommended.result.netProfit)}
+              <span className="ml-1 text-xs font-medium text-slate-500">bersih</span>
+            </span>
           </div>
 
-          {/* Kontrol Besar Mudah Diklik (Dengar Suara, Mode Cuaca, Atur Modal) */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onToggleSpeak}
-              aria-pressed={isSpeaking}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-extrabold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 ${
-                isSpeaking
-                  ? "border-navy-700 bg-navy-700 text-white"
-                  : "border-navy-200 bg-white text-navy-800 hover:bg-navy-50"
-              }`}
-            >
-              {isSpeaking ? (
-                <Square className="size-4 fill-current" aria-hidden="true" />
-              ) : (
-                <Volume2 className="size-4 text-[#ff6d00]" aria-hidden="true" />
-              )}
-              <span>{isSpeaking ? "Hentikan Suara" : "Dengarkan Info"}</span>
-            </button>
+          {/* 3 Mini-Tile Sejajar (Tetap 3 Kolom di HP agar Tidak Panjang) */}
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-2.5 py-2">
+              <span className="flex items-center gap-1 text-[10.5px] font-semibold text-slate-500">
+                <Waves className="size-3 text-navy-700" aria-hidden="true" />
+                Ombak
+              </span>
+              <strong className="mt-0.5 block text-xs font-extrabold text-ink sm:text-sm">
+                {formatWave(recommended.result.waveM)}
+              </strong>
+            </div>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={stormMode}
-              onClick={onToggleStorm}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-extrabold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 ${
-                stormMode
-                  ? "border-amber-500 bg-amber-500 text-[#0e1636]"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              <CloudRain className="size-4" aria-hidden="true" />
-              <span>{stormMode ? "Cuaca Buruk: Aktif" : "Coba Cuaca Buruk"}</span>
-            </button>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-2.5 py-2">
+              <span className="flex items-center gap-1 text-[10.5px] font-semibold text-slate-500">
+                <Fish className="size-3 text-navy-700" aria-hidden="true" />
+                Ikan
+              </span>
+              <strong className="mt-0.5 block truncate text-xs font-extrabold text-ink sm:text-sm">
+                {recommended.zone.fish[0]}
+              </strong>
+            </div>
 
             <Link
-              href="/planner"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#ff6d00] px-4 py-2 text-xs font-extrabold text-[#0e1636] shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 sm:text-sm"
+              href="/supplies-checklist"
+              className={`rounded-xl border px-2.5 py-2 transition ${
+                allReady
+                  ? "border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50"
+                  : "border-amber-200 bg-amber-50/70 hover:bg-amber-50"
+              }`}
             >
-              <span>Atur Modal &amp; Berangkat</span>
-              <ArrowRight className="size-4" aria-hidden="true" />
+              <span className="flex items-center gap-1 text-[10.5px] font-semibold text-slate-600">
+                <ClipboardCheck className="size-3 text-navy-700" aria-hidden="true" />
+                Bekal
+              </span>
+              <strong className="mt-0.5 block text-xs font-extrabold text-ink sm:text-sm">
+                {readyCount}/{totalChecklist} siap
+              </strong>
             </Link>
           </div>
         </div>
 
-        {speechMessage && (
-          <p
-            role="status"
-            className="mt-2.5 inline-flex items-center gap-2 rounded-xl border border-navy-200 bg-white/90 px-3 py-1.5 text-xs font-semibold text-navy-800"
+        {/* 2 Tombol Aksi Utama (Jelas & Tidak Redundan) */}
+        <div className="flex flex-col gap-2 sm:flex-row lg:w-auto lg:flex-col xl:flex-row">
+          <Link
+            href="/planner"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#ff6d00] px-4 py-2.5 text-xs font-extrabold text-[#0e1636] shadow-xs transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 sm:text-sm"
           >
-            <Volume2 className="size-3.5 text-[#ff6d00]" aria-hidden="true" />
-            {speechMessage}
-          </p>
-        )}
-      </div>
+            <span>Atur Solar &amp; Berangkat</span>
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
 
-      {/* 4 Kartu Status Bahasa Sehari-hari (Semua Bisa Diklik, Bebas Istilah Rumit) */}
-      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-        <button
-          type="button"
-          onClick={onJumpToMap}
-          className="flex min-h-22 items-center gap-3 rounded-2xl border border-emerald-200/80 bg-white px-4 py-3 text-left shadow-xs transition hover:border-emerald-300 hover:bg-emerald-50/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
-        >
-          <span
-            className={`grid size-11 shrink-0 place-items-center rounded-xl ${
-              isStorm ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"
+          <button
+            type="button"
+            onClick={onToggleCheckIn}
+            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-extrabold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 sm:text-sm ${
+              tripCheckedIn
+                ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
+                : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
             }`}
           >
-            <Compass className="size-6" aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold text-slate-500">Tujuan Paling Aman</p>
-            <p className="text-lg font-extrabold leading-tight text-ink">
-              {recommended.zone.code} · {formatWave(recommended.result.waveM)}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] font-medium text-emerald-700">
-              Klik untuk lihat di peta →
-            </p>
-          </div>
-        </button>
-
-        <Link
-          href="/planner"
-          className="flex min-h-22 items-center gap-3 rounded-2xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs transition hover:border-amber-300 hover:bg-orange-50/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
-        >
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-orange-100 text-[#c2410c]">
-            <Wallet className="size-6" aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold text-slate-500">Perkiraan Untung Bersih</p>
-            <p className="text-lg font-extrabold leading-tight text-ink">
-              {formatRupiah(recommended.result.netProfit)}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] font-medium text-slate-600">
-              {recommended.zone.fish.join(" & ")} · Ubah solar →
-            </p>
-          </div>
-        </Link>
-
-        <Link
-          href="/supplies-checklist"
-          className="flex min-h-22 items-center gap-3 rounded-2xl border border-navy-100 bg-white px-4 py-3 shadow-xs transition hover:border-navy-200 hover:bg-navy-50/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
-        >
-          <span
-            className={`grid size-11 shrink-0 place-items-center rounded-xl ${
-              allReady ? "bg-emerald-100 text-emerald-700" : "bg-sky-100 text-sky-700"
-            }`}
-          >
-            {allReady ? (
-              <CheckCircle2 className="size-6" aria-hidden="true" />
-            ) : (
-              <ClipboardCheck className="size-6" aria-hidden="true" />
-            )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-bold text-slate-500">Bekal &amp; Alat Kapal</p>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                  allReady
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-amber-100 text-amber-800"
-                }`}
-              >
-                {allReady ? "Lengkap" : `Kurang ${remainingCount}`}
-              </span>
-            </div>
-            <p className="text-lg font-extrabold leading-tight text-ink">
-              {readyCount} dari {totalChecklist} Siap
-            </p>
-            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  allReady ? "bg-emerald-500" : "bg-navy-600"
-                }`}
-                style={{
-                  width: `${Math.round((readyCount / Math.max(1, totalChecklist)) * 100)}%`,
-                }}
-              />
-            </div>
-          </div>
-        </Link>
-
-        <Link
-          href="/riwayat"
-          className="flex min-h-22 items-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 shadow-xs transition hover:border-navy-200 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
-        >
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-700">
-            <Fish className="size-6" aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold text-slate-500">Catatan Hasil Bulan Ini</p>
-            <p className="text-lg font-extrabold leading-tight text-ink">
-              Rp 18,5 Juta
-            </p>
-            <p className="mt-0.5 truncate text-[11px] font-medium text-emerald-700">
-              24 kali melaut · 22x untung aman
-            </p>
-          </div>
-        </Link>
+            <CheckCircle2 className="size-4" aria-hidden="true" />
+            <span>
+              {tripCheckedIn ? "Tiba Selamat di Dermaga ✓" : "Lapor Tiba di Dermaga"}
+            </span>
+          </button>
+        </div>
       </div>
+
+      {speechMessage && (
+        <p
+          role="status"
+          className="mt-3 inline-flex items-center gap-2 rounded-xl border border-navy-200 bg-navy-50 px-3 py-1.5 text-xs font-semibold text-navy-800"
+        >
+          <Volume2 className="size-3.5 text-[#ff6d00]" aria-hidden="true" />
+          {speechMessage}
+        </p>
+      )}
     </section>
   );
 }

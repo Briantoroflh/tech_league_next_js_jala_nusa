@@ -8,7 +8,6 @@ import DashboardStats, {
   type ZoneSummaryItem,
 } from "@/client/component-ui/dashboard/DashboardStats";
 import NotificationsPanel from "@/client/component-ui/dashboard/NotificationsPanel";
-import QuickActions from "@/client/component-ui/dashboard/QuickActions";
 import WeatherMapCard from "@/client/component-ui/dashboard/WeatherMapCard";
 import { TideForecastCard } from "@/components/tide/tide-forecast-card";
 import {
@@ -34,7 +33,6 @@ export default function DashboardClient() {
     [stormMode],
   );
 
-  // Pilih rekomendasi paling untung yang tetap aman ombak (< 1,2 m), atau zona aman terdekat
   const recommended = useMemo(() => {
     const safeSorted = [...evaluations]
       .filter((item) => item.result.waveStatus === "aman")
@@ -128,11 +126,6 @@ export default function DashboardClient() {
     });
   };
 
-  const handleJumpToMap = () => {
-    const el = document.getElementById("peta-zona");
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
   return (
     <main className="mx-auto w-full max-w-400 space-y-3.5 p-3 sm:p-4">
       <DashboardStats
@@ -142,11 +135,9 @@ export default function DashboardClient() {
         isSpeaking={isSpeaking}
         onToggleSpeak={handleToggleSpeakSummary}
         speechMessage={speechMessage}
-        onJumpToMap={handleJumpToMap}
         tripCheckedIn={tripCheckedIn}
+        onToggleCheckIn={() => setTripCheckedIn((prev) => !prev)}
       />
-
-      <QuickActions />
 
       <section className="grid gap-3.5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,1fr)]">
         <WeatherMapCard
@@ -164,11 +155,8 @@ export default function DashboardClient() {
         />
       </section>
 
-      <section className="grid gap-3.5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <ActiveVoyagePreview
-          tripCheckedIn={tripCheckedIn}
-          onToggleCheckIn={() => setTripCheckedIn((prev) => !prev)}
-        />
+      <section className="grid gap-3.5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <ActiveVoyagePreview tripCheckedIn={tripCheckedIn} />
         <NotificationsPanel
           stormMode={stormMode}
           tripCheckedIn={tripCheckedIn}

@@ -80,7 +80,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Bottom menu navigasi mobile"
-      className="sticky bottom-0 z-40 mt-auto w-full border-t border-navy-100 bg-white/95 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(14,22,54,0.08)] backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 w-full border-t border-navy-100 bg-white/95 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(14,22,54,0.08)] backdrop-blur-md lg:hidden"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5 gap-1">
         {mobileItems.map(({ href, shortLabel, Icon }) => {

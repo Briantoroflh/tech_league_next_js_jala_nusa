@@ -770,35 +770,24 @@ export function TideHarborCanvas({
         : "Tenang";
 
   return (
-    <div
-      ref={wrapRef}
-      className={`relative w-full overflow-hidden rounded-2xl border border-navy-200/80 bg-[#132b63] shadow-inner ${
-        compact ? "h-48 sm:h-52" : "h-52 sm:h-60"
-      }`}
-    >
-      <canvas
-        ref={canvasRef}
-        className="block size-full"
-        aria-label={`Animasi kapal di alur muara pada tinggi air ${formatMeter(depthM)} dengan ombak ${waveM.toFixed(1)} m`}
-      />
-
-      {/* Overlay badge informatif singkat */}
-      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-center justify-between gap-1.5">
-        <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-full bg-navy-950/70 px-2.5 py-1 text-[10.5px] font-bold text-white backdrop-blur-xs">
-          <span>{String(hour).padStart(2, "0")}:00</span>
-          <span className="text-white/40">·</span>
+    <div className="w-full overflow-hidden rounded-2xl border border-navy-200/80 bg-[#0d1f4d] shadow-inner">
+      {/* Strip status rapi di atas kanvas agar animasi kapal & ombak tidak tertutup */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 bg-[#0c1b44] px-3 py-2 text-[10.5px] font-bold text-white">
+        <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span>{String(hour).padStart(2, "0")}:00 WIB</span>
+          <span className="text-white/35">·</span>
           <span>Air {formatMeter(depthM)}</span>
-          <span className="text-white/40">·</span>
+          <span className="text-white/35">·</span>
           <span className={waveM >= 1.6 ? "text-amber-300" : "text-sky-200"}>
             Ombak {waveM.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m ({waveBadge}
             {waveSimulated ? ", Uji" : ""})
           </span>
-          <span className="hidden text-white/40 sm:inline">·</span>
-          <span className="hidden sm:inline">{trend}</span>
+          <span className="hidden text-white/35 sm:inline">·</span>
+          <span className="hidden text-sky-100/85 sm:inline">{trend}</span>
         </span>
 
         <span
-          className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10.5px] font-extrabold shadow-xs ${statusPillClass}`}
+          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${statusPillClass}`}
         >
           {estuaryStatus === "aman"
             ? "Aman Keluar–Masuk"
@@ -806,6 +795,19 @@ export function TideHarborCanvas({
               ? "Muara Mulai Dangkal"
               : "Surut · Hati-hati Kandas"}
         </span>
+      </div>
+
+      <div
+        ref={wrapRef}
+        className={`relative w-full bg-[#132b63] ${
+          compact ? "h-44 sm:h-48" : "h-52 sm:h-56"
+        }`}
+      >
+        <canvas
+          ref={canvasRef}
+          className="block size-full"
+          aria-label={`Animasi kapal di alur muara pada tinggi air ${formatMeter(depthM)} dengan ombak ${waveM.toFixed(1)} m`}
+        />
       </div>
     </div>
   );
