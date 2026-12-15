@@ -10,10 +10,19 @@ const icons = {
   tpi: RefreshCw,
 } as const;
 
-const defaultMetric: Record<string, string> = {
-  meteo: "120 ms · Teluk Timur",
-  telegram: "Terkoneksi · Posko Pelabuhanratu",
-  tpi: "Updated 2m ago",
+const SERVICE_COPY: Record<string, { label: string; metric: string }> = {
+  meteo: {
+    label: "Prakiraan Ombak & Angin (Open-Meteo)",
+    metric: "Data tinggi gelombang langsung",
+  },
+  telegram: {
+    label: "Grup Telegram Posko Dermaga",
+    metric: "Kirim jadwal berangkat & alarm telat",
+  },
+  tpi: {
+    label: "Daftar Harga Ikan TPI",
+    metric: "Perkiraan nilai jual tangkapan terbaru",
+  },
 };
 
 export function SystemStatus() {
@@ -38,14 +47,16 @@ export function SystemStatus() {
         const data = (await res.json()) as { current?: { wave_height?: number } };
         const h = data.current?.wave_height;
         setLiveWave(
-          typeof h === "number" ? `Live ombak Teluk Timur: ${formatWave(h)}` : "API merespons 200 OK",
+          typeof h === "number"
+            ? `Ombak Teluk Timur saat ini: ${formatWave(h)}`
+            : "Sumber data ombak tersambung",
         );
       } else {
-        setLiveWave("Fallback simulasi: ombak 0,7 m");
+        setLiveWave("Memakai data contoh: ombak 0,7 m");
       }
     } catch {
       setLatencyMs(null);
-      setLiveWave("Mode demo offline: simulasi ombak 0,7 m");
+      setLiveWave("Sedang offline: memakai data contoh ombak 0,7 m");
     } finally {
       const now = new Date();
       setCheckedAt(
@@ -67,7 +78,7 @@ export function SystemStatus() {
             id="status-title"
             className="text-xs font-bold uppercase tracking-[0.14em] text-navy-700"
           >
-            Status Integrasi Sistem
+            Sumber Data &amp; Koneksi Sistem
           </h2>
           {liveWave && (
             <p className="mt-1 text-xs font-semibold text-safe-700">
@@ -87,7 +98,7 @@ export function SystemStatus() {
           ) : (
             <RefreshCw className="size-3.5" aria-hidden />
           )}
-          <span>{checking ? "Mengecek Open-Meteo..." : "Uji Koneksi Live"}</span>
+          <span>{checking ? "Mengecek cuaca..." : "Cek Koneksi Cuaca Asli"}</span>
         </button>
       </div>
 
@@ -95,8 +106,12 @@ export function SystemStatus() {
         {systemStatus.map((s) => {
           const Icon = icons[s.id];
           const online = s.state === "online";
+          const copy = SERVICE_COPY[s.id] ?? { label: s.label, metric: s.detail };
           const subText =
-            s.id === "meteo" && latencyMs !== null ? `${latencyMs} ms · Live` : defaultMetric[s.id];
+            s.id === "meteo" && latencyMs !== null
+              ? `Tersambung (${latencyMs} ms)`
+              : copy.metric;
+
           return (
             <li
               key={s.id}
@@ -106,7 +121,9 @@ export function SystemStatus() {
                 <Icon className="size-[18px]" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold leading-snug text-slate-900">{s.label}</p>
+                <p className="truncate text-sm font-bold leading-snug text-slate-900">
+                  {copy.label}
+                </p>
                 <p className="mt-0.5 truncate text-xs leading-snug text-slate-500">{subText}</p>
               </div>
               <span

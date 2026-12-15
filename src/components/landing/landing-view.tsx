@@ -39,20 +39,20 @@ export function LandingView() {
           <div className="flex flex-col items-start justify-between gap-5 lg:flex-row lg:items-center">
             <div className="max-w-xl">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-200/80">
-                Demo 1-Klik · Tanpa Login
+                Akun Contoh · Tanpa Login
               </p>
               <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                Siap uji langsung Workspace KM Bahari 02?
+                Buka halaman perencana KM Bahari 02
               </h2>
               <p className="mt-1.5 text-xs text-sky-100/80 sm:text-sm">
-                Gratis untuk Nakhoda &amp; Posko Dermaga · Tidak perlu instalasi · Langsung uji
+                Atur modal solar &amp; es, cek daftar bekal, sampai simulasi laporan posko.
               </p>
             </div>
             <Link
               href="/planner"
               className="group inline-flex min-h-13 w-full shrink-0 items-center justify-between gap-3 rounded-2xl bg-[#ff6d00] px-6 py-3.5 text-base font-extrabold text-[#0e1636] shadow-lg shadow-orange-600/30 transition hover:-translate-y-0.5 hover:brightness-105 sm:w-auto sm:justify-center"
             >
-              <span>Buka Workspace Perencana</span>
+              <span>Buka Halaman Perencana</span>
               <ArrowRight
                 className="size-5 shrink-0 transition-transform group-hover:translate-x-0.5"
                 aria-hidden

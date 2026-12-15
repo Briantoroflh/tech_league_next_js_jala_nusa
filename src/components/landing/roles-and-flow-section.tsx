@@ -5,18 +5,17 @@ import {
   Anchor,
   ArrowRight,
   ArrowUp,
-  Bot,
   Check,
   CheckCircle2,
   ClipboardCheck,
   Compass,
   Copy,
+  Cpu,
   Map,
   Radio,
   ShieldCheck,
   UserCheck,
   Wallet,
-  Zap,
 } from "lucide-react";
 import { formatRupiah } from "@/lib/demo-data";
 import { useLandingDemo } from "./landing-demo-context";
@@ -26,35 +25,35 @@ const FLOW_STEPS = [
     step: "01",
     short: "Modal & Kapal",
     icon: Wallet,
-    ai: "Memecah input modal menjadi 4 subtugas & menghitung radius jangkauan solar kapal.",
-    human: "Nelayan menggeser slider solar & es (atau dibantu Petugas Dermaga).",
+    ai: "Menghitung biaya solar & es lalu memetakan seberapa jauh kapal sanggup berlayar.",
+    human: "Nakhoda menggeser jumlah solar & es (atau dibantu petugas di dermaga).",
   },
   {
     step: "02",
     short: "Ombak & Harga",
     icon: Map,
-    ai: "Menarik ombak Open-Meteo & Auto-Sync harga TPI, lalu menyaring zona aman (<1,2 m).",
-    human: "Membandingkan 2–3 pilihan zona & melihat rincian untung bersih transparan.",
+    ai: "Mengecek tinggi ombak laut dan harga ikan di TPI, lalu menandai zona berbahaya (>1,8 m).",
+    human: "Memilih zona aman dan melihat perkiraan untung bersih sebelum berangkat.",
   },
   {
     step: "03",
-    short: "Kerja HITL",
-    icon: Zap,
-    ai: "AI memprediksi ombak, deteksi zona ikan, dan hitung untung bersih otomatis.",
-    human: "Nakhoda mengonfirmasi izin berlayar; Posko Dermaga memantau via Telegram.",
+    short: "Izin Nakhoda",
+    icon: ClipboardCheck,
+    ai: "Berhenti menunggu izin; setelah disetujui, daftar bekal dibuat dan jadwal dikirim ke Telegram Posko.",
+    human: "Nakhoda klik Setujui Rencana & bisa langsung salin info keberangkatan ke WhatsApp keluarga.",
   },
   {
     step: "04",
-    short: "GPS & Check-In",
+    short: "GPS & Pulang",
     icon: Anchor,
-    ai: "Simpan Last Known GPS saat sinyal masuk; jika telat 90 menit kirim alarm + link Maps.",
-    human: "Nakhoda geser slider Check-In pulang & isi profit aktual untuk kalibrasi AI.",
+    ai: "Menyimpan koordinat terakhir kapal. Jika lewat 90 menit belum lapor pulang, alarm dikirim ke Posko.",
+    human: "Sesampainya di dermaga, geser tombol Lapor Pulang & catat hasil tangkapan sebenarnya.",
   },
 ] as const;
 
 export function RolesAndFlowSection() {
   const { role, setRole, fuelLiters, iceKg, active } = useLandingDemo();
-  const [stepIdx, setStepIdx] = useState(2); // Default tampilkan gerbang HITL (03)
+  const [stepIdx, setStepIdx] = useState(2); // Default tampilkan langkah Izin Nakhoda (03)
   const [hitlApproved, setHitlApproved] = useState(false);
   const [waCopied, setWaCopied] = useState(false);
   const [checkInProgress, setCheckInProgress] = useState(15);
@@ -68,22 +67,22 @@ export function RolesAndFlowSection() {
           {
             num: "01",
             icon: Wallet,
-            title: "Atur Modal & Kapal",
-            summary: `KM Bahari 02 • ${fuelLiters}L Solar • ${iceKg}kg Es`,
+            title: "Isi Modal Melaut",
+            summary: `KM Bahari 02 • ${fuelLiters} L Solar • ${iceKg} kg Es`,
             action: null,
           },
           {
             num: "02",
             icon: ClipboardCheck,
-            title: "Setujui & Salin WA",
-            summary: `Rencana ${active.zone.code} siap disetujui`,
+            title: "Setujui & Kabari Keluarga",
+            summary: `Jadwal ${active.zone.code} siap dikirim ke Posko Telegram & WhatsApp`,
             action: "copyWa" as const,
           },
           {
             num: "03",
             icon: Anchor,
-            title: "Check-In & Profit",
-            summary: `Profit • Estimasi Pulang 12:30 • Untung ${formatRupiah(active.result.netProfit)}`,
+            title: "Lapor Sudah Pulang",
+            summary: `Estimasi sandar 12:30 WIB • Untung ${formatRupiah(active.result.netProfit)}`,
             action: null,
           },
         ]
@@ -91,32 +90,32 @@ export function RolesAndFlowSection() {
           {
             num: "01",
             icon: UserCheck,
-            title: "Dampingi Nakhoda",
-            summary: "Bantu input modal atau Check-In pulang jika HP nakhoda mati",
+            title: "Bantu Input dari Dermaga",
+            summary: "Bisa bantu catatkan modal atau lapor pulang bila HP nakhoda habis baterai",
             action: null,
           },
           {
             num: "02",
             icon: Radio,
-            title: "Pantau Grup Telegram",
-            summary: "Semua laporan berangkat & pulang masuk ke 1 Grup Posko",
+            title: "Terima Laporan di Telegram",
+            summary: "Jadwal berangkat dan pulang semua kapal masuk ke satu grup Posko",
             action: null,
           },
           {
             num: "03",
             icon: ShieldCheck,
-            title: "Validator Alarm GPS",
-            summary: "Verifikasi cepat koordinat & ombak saat kapal telat > 90 menit",
+            title: "Cek Alarm Telat Pulang",
+            summary: "Terima titik koordinat GPS & tinggi ombak terakhir jika kapal belum kembali",
             action: null,
           },
         ];
 
   const handleQuickCopyWa = async () => {
-    const text = `KM Bahari 02 menuju ${active.zone.code} (${active.zone.name}), modal ${fuelLiters}L solar & ${iceKg}kg es, estimasi untung bersih ${formatRupiah(active.result.netProfit)}.`;
+    const text = `KM Bahari 02 menuju ${active.zone.code} (${active.zone.name}), modal ${fuelLiters}L solar & ${iceKg}kg es, perkiraan untung bersih ${formatRupiah(active.result.netProfit)}.`;
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      // Clipboard fallback handled cleanly by visual confirmation
+      // Tetap beri konfirmasi salin jika clipboard dibatasi browser
     }
     setWaCopied(true);
     window.setTimeout(() => setWaCopied(false), 2000);
@@ -124,23 +123,23 @@ export function RolesAndFlowSection() {
 
   return (
     <section id="alur-peran" aria-labelledby="flow-title" className="scroll-mt-24 space-y-6">
-      {/* Bagian A: Alur Pipeline 2 Peran Tanpa Admin Manual */}
+      {/* Bagian A: 2 Peran Tanpa Admin Terpisah */}
       <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-7">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
-              2 Peran · Tanpa Admin Manual
+              Untuk 2 Pengguna · Tanpa Panel Admin Rumit
             </p>
             <h2
               id="flow-title"
               className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl"
             >
-              Satu layar untuk Nakhoda &amp; Posko Dermaga
+              Satu layar untuk Nakhoda &amp; Petugas Dermaga
             </h2>
             <p className="mt-1 text-xs text-slate-500 sm:text-sm">
               {role === "nakhoda"
-                ? "90% penggunaan · Di darat sebelum berangkat & pasca-sandar"
-                : "1 layar yang sama · Tanpa login atau dashboard admin terpisah"}
+                ? "Dipakai nakhoda di darat sebelum berangkat dan sesudah bersandar"
+                : "Petugas Posko cukup memantau pesan masuk di Telegram tanpa buka dashboard khusus"}
             </p>
           </div>
 
@@ -204,7 +203,7 @@ export function RolesAndFlowSection() {
                       }`}
                     >
                       {waCopied ? <Check className="size-3" /> : <Copy className="size-3" />}
-                      {waCopied ? "Tersalin" : "Salin Rencana WA"}
+                      {waCopied ? "Tersalin" : "Salin untuk WA"}
                     </button>
                   ) : (
                     <card.icon className="size-4 shrink-0 text-slate-400" aria-hidden />
@@ -224,25 +223,25 @@ export function RolesAndFlowSection() {
         </div>
       </div>
 
-      {/* Bagian B: Stepper Interaktif Siklus 4 Tahap & Gerbang HITL */}
+      {/* Bagian B: Alur Tugas Sistem vs Keputusan Nakhoda */}
       <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
-              Cara Kerja Agen
+              Cara Kerja dari Berangkat sampai Pulang
             </p>
             <h3 className="mt-0.5 text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
-              Klik tiap tahap untuk melihat batas kerja AI &amp; Manusia
+              Klik tiap langkah untuk lihat tugas sistem dan keputusan nakhoda
             </h3>
           </div>
           <span className="rounded-full bg-safe-50 px-3 py-1 text-xs font-bold text-safe-700">
-            Human-in-the-Loop (HITL)
+            Keputusan di Tangan Nakhoda
           </span>
         </div>
 
         <div
           role="tablist"
-          aria-label="Tahapan cara kerja agen AI dan manusia"
+          aria-label="Tahapan cara kerja sistem dan nakhoda"
           className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
           {FLOW_STEPS.map((item, idx) => {
@@ -289,34 +288,33 @@ export function RolesAndFlowSection() {
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-navy-100 bg-navy-50/55 p-4">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-navy-700">
-              <Bot className="size-4" aria-hidden />
-              Kerja Otonom AI
+              <Cpu className="size-4" aria-hidden />
+              Dikerjakan Sistem
             </span>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{activeStep.ai}</p>
           </div>
           <div className="rounded-2xl border border-emerald-100 bg-safe-50/65 p-4">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-safe-700">
               <CheckCircle2 className="size-4" aria-hidden />
-              Kendali Manusia (HITL)
+              Diputuskan Nakhoda
             </span>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{activeStep.human}</p>
           </div>
         </div>
 
-        {/* Bar Aksi Kontekstual Interaktif di Bawah Stepper */}
         {(stepIdx === 0 || stepIdx === 1) && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3">
             <p className="text-xs font-bold text-slate-700 sm:text-sm">
               {stepIdx === 0
-                ? `Modal aktif saat ini: ${fuelLiters} L solar & ${iceKg} kg es batu.`
-                : `AI menyaring ombak Open-Meteo & memilih ${active.zone.code} (${active.zone.name}).`}
+                ? `Modal yang diatur saat ini: ${fuelLiters} L solar & ${iceKg} kg es batu.`
+                : `Berdasarkan cuaca saat ini, pilihan paling aman adalah ${active.zone.code} (${active.zone.name}).`}
             </p>
             <a
               href="#simulasi"
               className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3.5 py-2 text-xs font-bold text-navy-800 transition hover:bg-navy-50"
             >
               <ArrowUp className="size-3.5" aria-hidden />
-              Ubah di Simulasi Atas
+              Ubah di Simulasi
             </a>
           </div>
         )}
@@ -325,8 +323,8 @@ export function RolesAndFlowSection() {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-warn-50/75 px-4 py-3">
             <p className="text-xs font-bold text-slate-800 sm:text-sm">
               {hitlApproved
-                ? `✓ Disetujui! Ceklis bekal dibuat & laporan ${active.zone.code} dikirim ke Posko Telegram.`
-                : "Agen berhenti di sini menunggu persetujuan nakhoda:"}
+                ? `Disetujui — daftar bekal dibuat & jadwal ${active.zone.code} terkirim ke Posko Telegram.`
+                : "Laporan belum akan dikirim ke Posko sebelum nakhoda menekan Setujui:"}
             </p>
             <button
               type="button"
@@ -337,7 +335,7 @@ export function RolesAndFlowSection() {
                   : "bg-[#ff6d00] text-[#0e1636] shadow-xs hover:brightness-105"
               }`}
             >
-              {hitlApproved ? "Reset Simulasi Izin" : "HITL: Setujui Rencana →"}
+              {hitlApproved ? "Ulangi Simulasi Persetujuan" : "Setujui Rencana Melaut →"}
             </button>
           </div>
         )}
@@ -347,8 +345,8 @@ export function RolesAndFlowSection() {
             <div className="text-xs sm:text-sm">
               <p className="font-bold text-slate-900">
                 {checkedIn
-                  ? "✓ KM Bahari 02 Check-In Selamat! Estimasi profit zona ikut terkalibrasi."
-                  : "Coba geser slider Check-In ke kanan saat kapal bersandar:"}
+                  ? "KM Bahari 02 tercatat sudah bersandar. Pengingat telat pulang otomatis dimatikan."
+                  : "Coba geser ke kanan untuk simulasi lapor pulang di dermaga:"}
               </p>
             </div>
             <div className="flex min-w-[240px] items-center gap-2.5">
@@ -357,14 +355,14 @@ export function RolesAndFlowSection() {
                 min={0}
                 max={100}
                 value={checkInProgress}
-                aria-valuetext={checkedIn ? "Bersandar" : `${checkInProgress}% perjalanan`}
+                aria-valuetext={checkedIn ? "Sudah bersandar" : `${checkInProgress}% perjalanan`}
                 onChange={(e) => setCheckInProgress(Number(e.target.value))}
-                aria-label="Simulasi geser slider Check-In selesai melaut"
+                aria-label="Simulasi geser lapor pulang kapal"
                 className="jn-range flex-1"
                 style={{ "--slider-progress": `${checkInProgress}%` } as CSSProperties}
               />
-              <span className="w-20 text-right text-xs font-bold text-safe-700">
-                {checkedIn ? "Bersandar" : "Melaut"}
+              <span className="w-24 text-right text-xs font-bold text-safe-700">
+                {checkedIn ? "Sudah Sandar" : "Di Laut"}
               </span>
             </div>
           </div>

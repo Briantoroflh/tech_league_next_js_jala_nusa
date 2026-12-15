@@ -504,15 +504,15 @@ export function CartoonZoneMap({
         </span>
 
         {!compact && (
-          <div className="flex items-center gap-2 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-slate-700 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-700 shadow-xs">
             <span className="flex items-center gap-1">
-              <i className="size-2 rounded-full bg-safe-500" /> &lt;1,2m
+              <i className="size-2 rounded-full bg-safe-500" /> Aman (&lt;1,2m)
             </span>
             <span className="flex items-center gap-1">
-              <i className="size-2 rounded-full bg-warn-500" /> 1,2–1,8m
+              <i className="size-2 rounded-full bg-warn-500" /> Hati-hati
             </span>
             <span className="flex items-center gap-1">
-              <i className="size-2 rounded-full bg-danger-500" /> &gt;1,8m
+              <i className="size-2 rounded-full bg-danger-500" /> Bahaya
             </span>
           </div>
         )}
@@ -525,15 +525,27 @@ export function CartoonZoneMap({
         }`}
       >
         <div>
-          {stormMode && (
+          {stormMode ? (
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border-2 border-slate-900 bg-danger-500 font-bold text-white shadow-[0_2px_0_#0f172a] ${
                 compact ? "px-2 py-0.5 text-[10px]" : "px-3 py-1 text-[11px]"
               }`}
             >
               <AlertTriangle className="size-3" aria-hidden />
-              Zona C diblokir AI
+              Zona C (&gt;1,8 m) dihindari
             </span>
+          ) : (
+            !compact && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-700 shadow-xs">
+                <span className="h-0.5 w-3 border-t-2 border-dashed border-navy-700" aria-hidden />
+                Jarak solar
+                <span className="text-slate-300" aria-hidden>
+                  ·
+                </span>
+                <span className="h-0.5 w-3 border-t-2 border-dashed border-[#ff6d00]" aria-hidden />
+                Rute kapal
+              </span>
+            )
           )}
         </div>
 

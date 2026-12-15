@@ -7,17 +7,17 @@ export function SafetyCard() {
   const [coords, setCoords] = useState({
     lat: -7.0512,
     lng: 106.468,
-    label: "GPS Terakhir terdeteksi · 06:15 WIB",
+    label: "Koordinat terakhir terdeteksi · 06:15 WIB",
   });
   const [locating, setLocating] = useState(false);
-  const [watchdogAlert, setWatchdogAlert] = useState(false);
+  const [overdueAlert, setOverdueAlert] = useState(false);
 
   const handleTestGps = () => {
     if (!("geolocation" in navigator)) {
       setCoords({
         lat: -7.0512,
         lng: 106.468,
-        label: "Simulasi pesisir · browser tanpa sensor GPS",
+        label: "Contoh lokasi pesisir (perangkat tanpa GPS)",
       });
       return;
     }
@@ -35,7 +35,7 @@ export function SafetyCard() {
         setCoords({
           lat: -7.0512,
           lng: 106.468,
-          label: "Simulasi pesisir (izin lokasi belum aktif)",
+          label: "Contoh lokasi pesisir (izin lokasi belum aktif)",
         });
         setLocating(false);
       },
@@ -58,12 +58,12 @@ export function SafetyCard() {
             <radialGradient id="sonar-glow" cx="56%" cy="56%" r="48%">
               <stop
                 offset="0%"
-                stopColor={watchdogAlert ? "#fb923c" : "#38bdf8"}
+                stopColor={overdueAlert ? "#fb923c" : "#38bdf8"}
                 stopOpacity="0.34"
               />
               <stop
                 offset="55%"
-                stopColor={watchdogAlert ? "#ef4444" : "#1d4ed8"}
+                stopColor={overdueAlert ? "#ef4444" : "#1d4ed8"}
                 stopOpacity="0.12"
               />
               <stop offset="100%" stopColor="#0c1a42" stopOpacity="0" />
@@ -71,7 +71,7 @@ export function SafetyCard() {
           </defs>
           <rect width="400" height="280" fill="url(#sonar-glow)" />
           <g
-            stroke={watchdogAlert ? "rgba(251,146,60,0.28)" : "rgba(125,211,252,0.20)"}
+            stroke={overdueAlert ? "rgba(251,146,60,0.28)" : "rgba(125,211,252,0.20)"}
             fill="none"
           >
             <circle cx="224" cy="158" r="32" />
@@ -85,50 +85,58 @@ export function SafetyCard() {
             cx="224"
             cy="158"
             r="6"
-            fill={watchdogAlert ? "#ef4444" : "#ff6d00"}
+            fill={overdueAlert ? "#ef4444" : "#ff6d00"}
             stroke="#ffffff"
             strokeWidth="2"
           />
         </svg>
       </div>
 
-      {/* Header Kartu Radar */}
+      {/* Header Kartu */}
       <div className="relative z-10 flex flex-wrap items-start justify-between gap-2">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-sky-200">
             <ShieldCheck className="size-3.5" aria-hidden />
-            Keselamatan Pesisir
+            Keselamatan Kapal
           </span>
           <h2 id="safety-title" className="mt-2.5 text-xl font-extrabold leading-snug tracking-tight">
-            Last Known GPS &amp; Watchdog Telat Pulang
+            Lokasi Terakhir &amp; Alarm Telat Pulang
           </h2>
           <p className="mt-1.5 max-w-md text-xs leading-relaxed text-sky-100/85 sm:text-sm">
-            Titik koordinat disimpan saat sinyal masih masuk. Jika telat 90 menit tanpa Check-In,
-            Posko mendapat alarm lengkap dengan link Google Maps.
+            Posisi terakhir disimpan selama sinyal pesisir masih ada. Jika belum lapor pulang lewat
+            90 menit dari jadwal, Posko langsung mendapat pesan peringatan dan titik Google Maps.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => setWatchdogAlert((v) => !v)}
+          onClick={() => setOverdueAlert((v) => !v)}
           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
-            watchdogAlert
+            overdueAlert
               ? "border-amber-300 bg-amber-500 text-[#0e1636]"
               : "border-white/20 bg-white/10 text-sky-100 hover:bg-white/20"
           }`}
         >
           <Radio className="size-3" aria-hidden />
-          {watchdogAlert ? "Simulasi Alarm Aktif" : "Uji Alarm +90m"}
+          {overdueAlert ? "Mode Normal" : "Tes Telat > 90 Menit"}
         </button>
       </div>
 
-      {/* Box GPS + Tombol Google Maps + Strip Status Bawah */}
+      {/* Keterangan Titik Radar + Koordinat GPS + Aksi */}
       <div className="relative z-10 mt-6 space-y-2.5">
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-navy-950/60 px-2.5 py-1 text-[10.5px] font-semibold text-sky-100">
+          <span
+            className={`size-2 rounded-full ${overdueAlert ? "bg-red-400" : "bg-[#ff6d00]"}`}
+            aria-hidden
+          />
+          Titik terakhir di radar: KM Bahari 02 ({overdueAlert ? "belum lapor pulang" : "sinyal masuk"})
+        </p>
+
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-navy-950/65 p-3 backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-3">
             <span
               className={`jn-pin-ping relative grid size-10 shrink-0 place-items-center rounded-xl text-[#0e1636] ${
-                watchdogAlert ? "bg-amber-400" : "bg-[#ff6d00]"
+                overdueAlert ? "bg-amber-400" : "bg-[#ff6d00]"
               }`}
             >
               <MapPin className="size-5" aria-hidden />
@@ -149,7 +157,7 @@ export function SafetyCard() {
             rel="noopener noreferrer"
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/25 bg-white/12 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/22"
           >
-            <span>Buka di Google Maps</span>
+            <span>Buka Google Maps</span>
             <ExternalLink className="size-3.5" aria-hidden />
           </a>
         </div>
@@ -157,19 +165,19 @@ export function SafetyCard() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
-              watchdogAlert
+              overdueAlert
                 ? "bg-amber-500/20 text-amber-200"
                 : "bg-emerald-500/18 text-emerald-200"
             }`}
           >
-            {watchdogAlert ? (
+            {overdueAlert ? (
               <AlertTriangle className="size-3.5 text-amber-300" aria-hidden />
             ) : (
               <span className="size-2 rounded-full bg-emerald-400" aria-hidden />
             )}
-            {watchdogAlert
-              ? "Alarm Terpicu · Peringatan dikirim ke Posko"
-              : "Status Aman · Watchdog Aktif"}
+            {overdueAlert
+              ? "Alarm Terpicu · Peringatan terkirim ke Posko"
+              : "Siaga · Pantau keterlambatan aktif"}
           </span>
 
           <button
@@ -179,7 +187,7 @@ export function SafetyCard() {
             className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-white/20 disabled:opacity-60"
           >
             <LocateFixed className="size-3.5" aria-hidden />
-            {locating ? "Mendeteksi GPS..." : "Uji Rekam GPS HP"}
+            {locating ? "Mencari lokasi..." : "Cek GPS Perangkat Ini"}
           </button>
         </div>
       </div>

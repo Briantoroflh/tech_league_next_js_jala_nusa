@@ -46,7 +46,9 @@ interface LandingDemoContextValue {
   selectedZoneId: DemoZone["id"];
   setSelectedZoneId: (id: DemoZone["id"]) => void;
   evaluations: ZoneEvalItem[];
+  picked: ZoneEvalItem;
   active: ZoneEvalItem;
+  wasRerouted: boolean;
   traceStep: number;
   bumpTrace: () => void;
 }
@@ -87,9 +89,12 @@ export function LandingDemoProvider({ children }: { children: ReactNode }) {
     [fuelLiters, iceKg, stormMode],
   );
 
+  const picked = useMemo(
+    () => evaluations.find((e) => e.zone.id === selectedZoneId) ?? evaluations[1],
+    [evaluations, selectedZoneId],
+  );
+
   const active = useMemo(() => {
-    const picked =
-      evaluations.find((e) => e.zone.id === selectedZoneId) ?? evaluations[1];
     const recommended =
       evaluations
         .filter((e) => e.result.reachable && !e.result.blockedByDanger)
@@ -99,7 +104,9 @@ export function LandingDemoProvider({ children }: { children: ReactNode }) {
     return picked.result.blockedByDanger || !picked.result.reachable
       ? recommended
       : picked;
-  }, [evaluations, selectedZoneId]);
+  }, [evaluations, picked]);
+
+  const wasRerouted = picked.zone.id !== active.zone.id;
 
   const value: LandingDemoContextValue = {
     role,
@@ -125,7 +132,9 @@ export function LandingDemoProvider({ children }: { children: ReactNode }) {
       bumpTrace();
     },
     evaluations,
+    picked,
     active,
+    wasRerouted,
     traceStep,
     bumpTrace,
   };

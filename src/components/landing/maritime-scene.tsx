@@ -1504,6 +1504,10 @@ export function MaritimeScene({ rightSlot }: MaritimeSceneProps) {
                 Uji Simulasi Cuan
               </a>
             </div>
+
+            <p className="mt-3 text-xs font-medium text-sky-100/80 [text-shadow:0_1px_8px_rgba(10,22,56,0.35)]">
+              Gratis tanpa login · Memakai data contoh KM Bahari 02
+            </p>
           </div>
 
           {rightSlot && (

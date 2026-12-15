@@ -17,37 +17,37 @@ const TELEGRAM_SAMPLES: Record<
   }
 > = {
   depart: {
-    label: "Berangkat",
-    badge: "Izin Nakhoda (HITL)",
+    label: "Saat Berangkat",
+    badge: "Jadwal Berangkat",
     badgeClass: "bg-safe-50 text-safe-700",
     time: "04:30 WIB",
     lines: [
-      "[LAPORAN KEBERANGKATAN - JALANUSA]",
+      "[LAPORAN BERANGKAT - JALANUSA]",
       "KM Bahari 02 (Pak Budi) menuju Zona B (Teluk Timur) — Target: Tongkol & Cakalang.",
-      "Cuaca: Cerah, Ombak 0,7 m (AMAN). Berangkat 04:30 WIB | Pulang 12:30 WIB.",
+      "Cuaca: Cerah, Ombak 0,7 m (Aman). Berangkat 04:30 WIB | Perkiraan pulang 12:30 WIB.",
     ],
   },
   return: {
-    label: "Check-In Pulang",
-    badge: "Self-Updating Profit",
+    label: "Sudah Pulang",
+    badge: "Pulang Selamat",
     badgeClass: "bg-navy-50 text-navy-700",
     time: "12:15 WIB",
     lines: [
-      "[KAPAL KEMBALI SELAMAT - JALANUSA]",
-      "KM Bahari 02 telah bersandar dan Check-In 12:15 WIB di Dermaga Pelabuhanratu.",
-      "Watchdog ditutup. Profit aktual memperbarui kalibrasi harga zona.",
+      "[KAPAL SUDAH BERSANDAR - JALANUSA]",
+      "KM Bahari 02 sudah lapor pulang pukul 12:15 WIB di Dermaga Pelabuhanratu.",
+      "Pengingat keterlambatan dimatikan. Catatan hasil tangkapan tersimpan.",
     ],
   },
   overdue: {
-    label: "Telat Pulang",
-    badge: "Telegram Chat Live",
-    badgeClass: "bg-sky-50 text-sky-700",
+    label: "Telat > 90 Menit",
+    badge: "Peringatan Darurat",
+    badgeClass: "bg-danger-50 text-danger-500",
     time: "14:00 WIB",
     lines: [
-      "[PERINGATAN TERLAMBAT PULANG — JALANUSA]",
-      "KM Bahari 02 (Pak Budi) — Belum Check-In (Lewat 90 menit dari 12:30 WIB).",
-      "GPS Terakhir: -7.0512, 106.4680 → maps.google.com/?q=-7.0512,106.4680",
-      "Cuaca Terbaru: WASPADA — Ombak Zona B 1,9 m (18 knot). Petugas mohon verifikasi.",
+      "[PERINGATAN TELAT PULANG — JALANUSA]",
+      "KM Bahari 02 (Pak Budi) belum lapor pulang (lewat 90 menit dari 12:30 WIB).",
+      "Lokasi Terakhir: -7.0512, 106.4680 → maps.google.com/?q=-7.0512,106.4680",
+      "Cuaca Zona B: Hati-hati — Ombak 1,9 m (18 knot). Petugas dermaga mohon cek kapal.",
     ],
   },
 };
@@ -57,7 +57,7 @@ const WA_FAMILY_TEXT =
 
 export function SafetySection() {
   const [tab, setTab] = useState<MessageTab>("overdue");
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
   const timerRef = useRef<number | null>(null);
   const active = TELEGRAM_SAMPLES[tab];
 
@@ -65,10 +65,10 @@ export function SafetySection() {
     if (timerRef.current) window.clearTimeout(timerRef.current);
     try {
       await navigator.clipboard.writeText(WA_FAMILY_TEXT);
-      setCopyState("copied");
     } catch {
-      setCopyState("copied");
+      // Fallback aman bila clipboard dibatasi
     }
+    setCopyState("copied");
     timerRef.current = window.setTimeout(() => setCopyState("idle"), 2400);
   };
 
@@ -76,13 +76,13 @@ export function SafetySection() {
     <section id="keselamatan" aria-labelledby="safety-section-title" className="scroll-mt-24">
       <div className="mb-5">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
-          Keselamatan &amp; Komunikasi
+          Keselamatan &amp; Kabar Keluarga
         </p>
         <h2
           id="safety-section-title"
           className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"
         >
-          Terpantau Posko Telegram, Gratis Salin Info ke WA Keluarga
+          Terpantau Grup Telegram Posko, Gratis Salin Info ke WhatsApp Keluarga
         </h2>
       </div>
 
@@ -98,8 +98,10 @@ export function SafetySection() {
                   <Send className="size-4" aria-hidden />
                 </span>
                 <div>
-                  <p className="text-sm font-extrabold text-slate-900">1 Grup Posko Telegram</p>
-                  <p className="text-xs text-slate-500">Notifikasi otomatis tanpa operator</p>
+                  <p className="text-sm font-extrabold text-slate-900">1 Grup Telegram Posko</p>
+                  <p className="text-xs text-slate-500">
+                    Contoh laporan otomatis yang diterima petugas dermaga:
+                  </p>
                 </div>
               </div>
 
@@ -113,7 +115,7 @@ export function SafetySection() {
 
             <div
               role="tablist"
-              aria-label="Pilih template pesan Telegram"
+              aria-label="Pilih contoh pesan Telegram"
               className="mt-4 flex gap-1.5 rounded-2xl bg-slate-100 p-1"
             >
               {(["depart", "return", "overdue"] as MessageTab[]).map((key) => {
@@ -162,7 +164,7 @@ export function SafetySection() {
                   ) : (
                     <CheckCircle2 className="size-3.5 text-safe-700" aria-hidden />
                   )}
-                  {tab === "overdue" ? "PERINGATAN BOT POSKO" : "JalaNusa Bot"}
+                  {tab === "overdue" ? "PERINGATAN BOT POSKO" : "Bot JalaNusa"}
                 </span>
                 <span className="font-semibold tabular-nums">{active.time}</span>
               </div>
@@ -189,17 +191,17 @@ export function SafetySection() {
               {copyState === "copied" ? (
                 <>
                   <Check className="size-4 text-safe-700" aria-hidden />
-                  <span>Tersalin! Tinggal tempel ke WhatsApp Keluarga</span>
+                  <span>Tersalin — tinggal tempel ke WhatsApp keluarga</span>
                 </>
               ) : (
                 <>
                   <Copy className="size-4 text-navy-700" aria-hidden />
-                  <span>Uji Salin Info untuk WhatsApp Keluarga (Gratis)</span>
+                  <span>Salin Pesan Keberangkatan untuk WhatsApp Keluarga</span>
                 </>
               )}
             </button>
             <p className="sr-only" role="status">
-              {copyState === "copied" ? "Teks rencana melaut berhasil disalin." : ""}
+              {copyState === "copied" ? "Teks pesan keberangkatan berhasil disalin." : ""}
             </p>
           </div>
         </div>

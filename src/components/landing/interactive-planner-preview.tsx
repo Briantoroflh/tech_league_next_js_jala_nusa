@@ -3,8 +3,8 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowRight,
-  Bot,
   CheckCircle2,
   CloudLightning,
   Compass,
@@ -22,7 +22,7 @@ import { useLandingDemo } from "./landing-demo-context";
 
 const statusBadge: Record<WaveStatus, { label: string; badge: string; dot: string }> = {
   aman: { label: "Aman", badge: "bg-safe-50 text-safe-700", dot: "bg-safe-700" },
-  waspada: { label: "Waspada", badge: "bg-warn-50 text-amber-800", dot: "bg-amber-600" },
+  waspada: { label: "Hati-hati", badge: "bg-warn-50 text-amber-800", dot: "bg-amber-600" },
   bahaya: { label: "Bahaya", badge: "bg-danger-50 text-danger-500", dot: "bg-danger-500" },
 };
 
@@ -36,12 +36,25 @@ export function InteractivePlannerPreview() {
     setStormMode,
     setSelectedZoneId,
     evaluations,
+    picked,
     active,
+    wasRerouted,
     traceStep,
   } = useLandingDemo();
 
   const activeBadge = statusBadge[active.result.waveStatus];
   const totalCapital = active.result.fuelCost + active.result.iceCost;
+
+  let rerouteNotice: string | null = null;
+  if (wasRerouted) {
+    if (!picked.result.reachable) {
+      rerouteNotice = `Dialihkan ke ${active.zone.code}: jarak ${picked.zone.code} (${picked.zone.distanceKm} km) melebihi batas solar (${active.result.maxRadiusKm} km).`;
+    } else if (picked.result.blockedByDanger) {
+      rerouteNotice = `Dialihkan ke ${active.zone.code}: ombak ${picked.zone.code} tinggi (${formatWave(picked.result.waveM)}).`;
+    }
+  } else if (stormMode) {
+    rerouteNotice = `Badai aktif di Zona C (2,3 m) — hanya zona aman & terjangkau solar yang disarankan.`;
+  }
 
   return (
     <section
@@ -53,21 +66,21 @@ export function InteractivePlannerPreview() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-navy-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-navy-700">
-            <Bot className="size-3.5" aria-hidden />
-            Simulasi Interaktif Pra-Melaut
+            <Compass className="size-3.5" aria-hidden />
+            Simulasi Rencana Melaut
           </span>
           <h2
             id="sim-title"
             className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"
           >
-            Atur Modal, Lihat AI Memilih Zona Aman
+            Atur Solar &amp; Es, Lihat Zona Aman &amp; Perkiraan Untung
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Geser bahan bakar, es batu, atau nyalakan simulasi badai untuk melihat hitungan untung bersih secara langsung.
+            Ikuti 3 langkah di bawah dari kiri ke kanan, atau klik langsung titik zona pada peta.
           </p>
         </div>
 
-        {/* Pill Cepat Simulasi Badai */}
+        {/* Tombol Cepat Simulasi Badai */}
         <button
           type="button"
           onClick={() => setStormMode((v) => !v)}
@@ -79,25 +92,29 @@ export function InteractivePlannerPreview() {
           }`}
         >
           <CloudLightning className="size-4 shrink-0" aria-hidden />
-          <span>{stormMode ? "Badai Zona C Aktif" : "Uji Simulasi Badai"}</span>
+          <span>{stormMode ? "Matikan Simulasi Badai" : "Tes Jika Ada Badai"}</span>
         </button>
       </div>
 
-      {/* Grid 3 Kolom: Input Slider Modal -> Peta Radar Kartun -> Hasil AI */}
+      {/* Grid 3 Kolom: 1. Atur Modal -> 2. Klik Zona di Peta -> 3. Perkiraan Hasil */}
       <div className="mt-6 grid gap-5 lg:grid-cols-[0.95fr_1.15fr_1fr]">
-        {/* 1. INPUT MODAL DENGAN SLIDER + STEPPER + TOGGLE BADAI */}
+        {/* LANGKAH 1: INPUT MODAL */}
         <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-4">
           <div className="space-y-3">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-navy-700">
+              1. Atur Modal Melaut
+            </p>
+
             <HybridSliderControl
               id="sim-fuel-slider"
               icon={<Fuel className="size-4 text-navy-700" aria-hidden />}
-              label="Bahan Bakar"
+              label="Bahan Bakar (Solar)"
               value={fuelLiters}
               unit="Liter"
               min={20}
               max={80}
               step={5}
-              sublabel={`Estimasi Solar ${formatRupiah(active.result.fuelCost)} · Jangkauan ~${active.result.maxRadiusKm} km`}
+              sublabel={`Biaya ${formatRupiah(active.result.fuelCost)} · Jarak tempuh ~${active.result.maxRadiusKm} km`}
               onChange={setFuelLiters}
             />
 
@@ -110,7 +127,7 @@ export function InteractivePlannerPreview() {
               min={25}
               max={100}
               step={5}
-              sublabel={`Estimasi Es ${formatRupiah(active.result.iceCost)} · Segar ~${active.result.catchKg} kg`}
+              sublabel={`Biaya ${formatRupiah(active.result.iceCost)} · Jaga mutu ~${active.result.catchKg} kg ikan`}
               onChange={setIceKg}
             />
 
@@ -122,7 +139,7 @@ export function InteractivePlannerPreview() {
                     className={`size-3.5 ${stormMode ? "text-danger-500" : "text-slate-500"}`}
                     aria-hidden
                   />
-                  Simulasi Badai / Cuaca Buruk
+                  Tes Cuaca Buruk / Badai
                 </span>
                 <p
                   className={`mt-0.5 text-[11px] font-medium ${
@@ -130,8 +147,8 @@ export function InteractivePlannerPreview() {
                   }`}
                 >
                   {stormMode
-                    ? "Waspada · Ombak Zona C 2,3 m"
-                    : "Aman · Tidak Ada Badai"}
+                    ? "Aktif · Ombak Zona C mencapai 2,3 m"
+                    : "Normal · Ombak terpantau aman"}
                 </p>
               </div>
 
@@ -162,31 +179,53 @@ export function InteractivePlannerPreview() {
 
           <div className="flex items-center justify-between rounded-xl border border-navy-100 bg-white px-3.5 py-2.5 text-xs">
             <span className="font-semibold text-slate-600">
-              Modal Awal: <strong className="text-navy-900">{formatRupiah(totalCapital)}</strong>
+              Total Modal: <strong className="text-navy-900">{formatRupiah(totalCapital)}</strong>
             </span>
             <span className="font-bold text-navy-700">KM Bahari 02</span>
           </div>
         </div>
 
-        {/* 2. PETA GLOBAL LEAFLET RADAR GAYA KARTUN */}
-        <CartoonZoneMap
-          evaluations={evaluations}
-          activeZoneId={active.zone.id}
-          maxRadiusKm={active.result.maxRadiusKm}
-          stormMode={stormMode}
-          onSelectZone={setSelectedZoneId}
-          titleBadge="Radar Teluk Pelabuhanratu"
-          className="min-h-[360px]"
-        />
+        {/* LANGKAH 2: PETA ZONA */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between px-0.5">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-navy-700">
+              2. Klik Zona di Peta
+            </p>
+            <span className="text-[11px] font-medium text-slate-500">
+              Zona dipilih: <strong className="text-slate-800">{active.zone.code}</strong>
+            </span>
+          </div>
+          <CartoonZoneMap
+            evaluations={evaluations}
+            activeZoneId={active.zone.id}
+            maxRadiusKm={active.result.maxRadiusKm}
+            stormMode={stormMode}
+            onSelectZone={setSelectedZoneId}
+            titleBadge="Teluk Pelabuhanratu"
+            className="min-h-[340px] flex-1"
+          />
+        </div>
 
-        {/* 3. HASIL REKOMENDASI ZONA + TRACE AI */}
+        {/* LANGKAH 3: HASIL REKOMENDASI ZONA */}
         <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4">
           <div>
-            <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-navy-700">
+              3. Perkiraan Hasil
+            </p>
+
+            {rerouteNotice && (
+              <div
+                role="status"
+                className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-200 bg-warn-50 px-3 py-2 text-[11.5px] font-semibold leading-snug text-amber-950"
+              >
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-700" aria-hidden />
+                <span>{rerouteNotice}</span>
+              </div>
+            )}
+
+            <div className="mt-3 flex items-start justify-between gap-2">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
-                  Rekomendasi Zona:
-                </p>
+                <p className="text-[11px] font-semibold text-slate-500">Saran lokasi terbaik:</p>
                 <p className="mt-0.5 text-base font-extrabold leading-tight text-slate-900">
                   {active.zone.name} ({active.zone.code})
                 </p>
@@ -202,7 +241,7 @@ export function InteractivePlannerPreview() {
             <div className="mt-3 grid grid-cols-2 gap-2">
               <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
                 <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                  <Fish className="size-3.5 text-navy-600" aria-hidden /> Target &amp; TPI
+                  <Fish className="size-3.5 text-navy-600" aria-hidden /> Target &amp; Harga TPI
                 </span>
                 <p className="mt-0.5 text-xs font-extrabold text-slate-900">
                   {active.zone.fish.join(" & ")}
@@ -213,7 +252,7 @@ export function InteractivePlannerPreview() {
               </div>
               <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
                 <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                  <Wind className="size-3.5 text-navy-600" aria-hidden /> Cuaca &amp; Hasil
+                  <Wind className="size-3.5 text-navy-600" aria-hidden /> Angin &amp; Hasil Kotor
                 </span>
                 <p className="mt-0.5 text-xs font-extrabold text-slate-900">
                   Angin {active.result.windKnot} knot
@@ -226,7 +265,10 @@ export function InteractivePlannerPreview() {
 
             {/* Box Estimasi Untung Bersih */}
             <div className="mt-3 flex items-center justify-between rounded-2xl border border-emerald-200/70 bg-safe-50 px-4 py-3">
-              <span className="text-xs font-bold text-safe-700">Estimasi Untung Bersih</span>
+              <div>
+                <span className="block text-xs font-bold text-safe-700">Perkiraan Untung Bersih</span>
+                <span className="block text-[10.5px] text-safe-700/80">Sudah dikurangi solar &amp; es</span>
+              </div>
               <span
                 className={`text-xl font-extrabold tracking-tight ${
                   active.result.netProfit >= 0 ? "text-safe-700" : "text-danger-500"
@@ -236,32 +278,32 @@ export function InteractivePlannerPreview() {
               </span>
             </div>
 
-            {/* Indikator Ringkas AI + Jarak + Trace Status */}
+            {/* Status Pemeriksaan & Izin Nakhoda */}
             <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 text-[11px]">
               <div>
                 <p className="inline-flex items-center gap-1 font-bold text-navy-800">
                   <CheckCircle2 className="size-3.5 text-safe-700" aria-hidden />
-                  AI Otomatis · Jarak {active.zone.distanceKm} km
+                  Jarak tempuh {active.zone.distanceKm} km
                 </p>
                 <p className="mt-0.5 flex items-center gap-1 text-slate-500">
                   <Compass className="size-3 text-navy-500" aria-hidden />
-                  {stormMode ? "Badai Zona C terhindar" : "Bebas risiko tinggi"}
+                  Masuk jangkauan solar
                 </p>
               </div>
               <div>
                 <p className="font-bold text-slate-800">
-                  {active.zone.fish.join(" & ")} (~{active.result.catchKg} kg)
+                  Perkiraan dapat ~{active.result.catchKg} kg
                 </p>
                 <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-navy-700">
                   {traceStep < 4 ? (
                     <>
                       <Loader2 className="size-3 animate-spin" aria-hidden />
-                      Menghitung AI...
+                      Menghitung ulang...
                     </>
                   ) : (
                     <>
                       <span className="size-2 rounded-full bg-amber-500" aria-hidden />
-                      Siap Izin HITL
+                      Menunggu izin nakhoda
                     </>
                   )}
                 </p>
@@ -273,7 +315,7 @@ export function InteractivePlannerPreview() {
             href="/planner"
             className="group flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#ff6d00] px-4 py-3 text-sm font-extrabold text-[#0e1636] shadow-md shadow-orange-500/25 transition hover:brightness-105"
           >
-            <span>Setujui di Workspace Lengkap</span>
+            <span>Lanjut Setujui di Perencana</span>
             <ArrowRight
               className="size-4 transition-transform group-hover:translate-x-0.5"
               aria-hidden

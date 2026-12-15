@@ -30,7 +30,7 @@ export function PlanPreviewCard() {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
-          Cuplikan Rencana · {active.zone.code}
+          Rencana Melaut · {active.zone.code}
         </h2>
         <span
           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${badgeClass}`}
