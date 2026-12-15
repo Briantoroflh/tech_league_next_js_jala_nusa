@@ -127,7 +127,7 @@ export default function DashboardClient() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-400 space-y-3.5 p-3 sm:p-4">
+    <main className="mx-auto w-full max-w-360 space-y-4 p-3.5 sm:space-y-5 sm:p-5">
       <DashboardStats
         stormMode={stormMode}
         onToggleStorm={handleToggleStorm}
@@ -139,7 +139,7 @@ export default function DashboardClient() {
         onToggleCheckIn={() => setTripCheckedIn((prev) => !prev)}
       />
 
-      <section className="grid gap-3.5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,1fr)]">
+      <section className="grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,1fr)]">
         <WeatherMapCard
           evaluations={evaluations}
           activeZoneId={activeZoneId}
@@ -155,7 +155,7 @@ export default function DashboardClient() {
         />
       </section>
 
-      <section className="grid gap-3.5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <section className="grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <ActiveVoyagePreview tripCheckedIn={tripCheckedIn} />
         <NotificationsPanel
           stormMode={stormMode}

@@ -4,13 +4,11 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
-  CloudSun,
   Fish,
   Navigation,
   Waves,
   Wind,
 } from "lucide-react";
-import { Card, CardTitle } from "@/client/component-ui/Card";
 import { CartoonZoneMap } from "@/components/map/cartoon-zone-map";
 import type { ZoneSummaryItem } from "@/client/component-ui/dashboard/DashboardStats";
 import {
@@ -29,15 +27,9 @@ interface WeatherMapCardProps {
 }
 
 const DOT_TONE: Record<WaveStatus, string> = {
-  aman: "bg-emerald-500",
+  aman: "bg-safe-700",
   waspada: "bg-amber-500",
-  bahaya: "bg-red-500",
-};
-
-const SUMMARY_TONE: Record<WaveStatus, string> = {
-  aman: "border-emerald-200 bg-emerald-50/60",
-  waspada: "border-amber-200 bg-amber-50/65",
-  bahaya: "border-red-200 bg-red-50/70",
+  bahaya: "bg-danger-500",
 };
 
 export default function WeatherMapCard({
@@ -71,37 +63,57 @@ export default function WeatherMapCard({
   }));
 
   return (
-    <Card className="flex min-w-0 flex-col">
-      <div id="peta-zona" className="scroll-mt-4">
-        <CardTitle
-          icon={<CloudSun size={20} />}
-          aside={
-            <button
-              type="button"
-              role="switch"
-              aria-checked={stormMode}
-              onClick={onToggleStorm}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition ${
-                stormMode
-                  ? "border-amber-400 bg-amber-100 text-amber-900"
-                  : "border-emerald-200 bg-safe-50 text-safe-700 hover:bg-emerald-100"
-              }`}
-            >
-              <span
-                className={`size-1.5 rounded-full ${
-                  stormMode ? "bg-amber-600" : "bg-safe-500"
-                }`}
-              />
-              {stormMode ? "Ombak Besar: Aktif" : "Cuaca Normal"}
-            </button>
-          }
+    <section
+      id="peta-zona"
+      aria-labelledby="map-card-title"
+      className="flex min-w-0 scroll-mt-4 flex-col rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-navy-700">
+            Peta Cuaca Laut
+          </p>
+          <h2 id="map-card-title" className="mt-0.5 text-lg font-extrabold text-slate-900 sm:text-xl">
+            Pilih Zona &amp; Cek Ombak
+          </h2>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Mode cuaca peta"
+          className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold"
         >
-          Peta Ombak &amp; Zona Ikan
-        </CardTitle>
+          <button
+            type="button"
+            onClick={() => {
+              if (stormMode) onToggleStorm();
+            }}
+            className={`rounded-lg px-2.5 py-1 transition ${
+              !stormMode ? "bg-white text-slate-900 shadow-xs" : "text-slate-500 hover:text-slate-900"
+            }`}
+          >
+            Normal
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!stormMode) onToggleStorm();
+            }}
+            className={`rounded-lg px-2.5 py-1 transition ${
+              stormMode ? "bg-white text-amber-800 shadow-xs" : "text-slate-500 hover:text-slate-900"
+            }`}
+          >
+            Ombak Besar
+          </button>
+        </div>
       </div>
 
-      {/* 3 Tombol Pilih Zona Sejajar 1 Baris (Tidak Menumpuk di HP) */}
-      <div className="mb-2.5 grid grid-cols-3 gap-1.5" role="group" aria-label="Pilih zona melaut">
+      {/* Segmented Pill Selector 3 Zona Sejajar */}
+      <div
+        className="mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1"
+        role="group"
+        aria-label="Pilih zona melaut"
+      >
         {orderedZones.map(({ zone, result }) => {
           const active = zone.id === activeZoneId;
           const blocked = result.blockedByDanger;
@@ -111,20 +123,20 @@ export default function WeatherMapCard({
               type="button"
               aria-pressed={active}
               onClick={() => onSelectZone(zone.id)}
-              className={`flex flex-col items-start rounded-xl border px-2.5 py-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-navy-700 ${
+              className={`rounded-xl px-2.5 py-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-navy-700 ${
                 active
-                  ? "border-navy-700 bg-navy-50/80 ring-2 ring-navy-700/20"
-                  : "border-slate-200 bg-white hover:bg-slate-50"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <span className="flex w-full items-center justify-between gap-1 text-xs font-extrabold text-ink">
+              <span className="flex items-center justify-between gap-1 text-xs font-extrabold">
                 <span>{zone.code}</span>
                 <span
                   className={`size-2 rounded-full ${DOT_TONE[result.waveStatus]}`}
                   aria-hidden="true"
                 />
               </span>
-              <span className="mt-0.5 text-[10.5px] font-semibold text-slate-600">
+              <span className="mt-0.5 block text-[11px] font-semibold text-slate-500">
                 {blocked ? `Bahaya · ${formatWave(result.waveM)}` : formatWave(result.waveM)}
               </span>
             </button>
@@ -132,53 +144,52 @@ export default function WeatherMapCard({
         })}
       </div>
 
-      <CartoonZoneMap
-        evaluations={mapItems}
-        activeZoneId={activeZoneId}
-        maxRadiusKm={64}
-        stormMode={stormMode}
-        onSelectZone={onSelectZone}
-        compact
-        titleBadge="Teluk Pelabuhanratu"
-        className="min-h-56 flex-1 rounded-xl sm:min-h-64"
-      />
+      {/* Peta Leaflet */}
+      <div className="mt-3 flex-1">
+        <CartoonZoneMap
+          evaluations={mapItems}
+          activeZoneId={activeZoneId}
+          maxRadiusKm={64}
+          stormMode={stormMode}
+          onSelectZone={onSelectZone}
+          compact
+          titleBadge="Teluk Pelabuhanratu"
+          className="min-h-60 rounded-2xl border border-slate-200/80 sm:min-h-72"
+        />
+      </div>
 
-      {/* Ringkasan Singkat Zona Terpilih */}
-      <div
-        className={`mt-2.5 flex flex-col justify-between gap-2.5 rounded-2xl border p-3 sm:flex-row sm:items-center ${
-          SUMMARY_TONE[selected.result.waveStatus]
-        }`}
-      >
+      {/* Ringkasan Bersih Zona Terpilih */}
+      <div className="mt-3 flex flex-col justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/90 px-4 py-3 sm:flex-row sm:items-center">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <strong className="text-xs font-extrabold text-ink sm:text-sm">
+            <strong className="text-sm font-extrabold text-slate-900">
               {selected.zone.code} — {selected.zone.name}
             </strong>
             <span
               className={`text-xs font-extrabold ${
-                selected.result.blockedByDanger ? "text-red-700" : "text-emerald-700"
+                selected.result.blockedByDanger ? "text-danger-500" : "text-safe-700"
               }`}
             >
               {selected.result.blockedByDanger
                 ? "· Diblokir AI"
-                : `· Bersih ${formatRupiah(selected.result.netProfit)}`}
+                : `· ${formatRupiah(selected.result.netProfit)} bersih`}
             </span>
           </div>
-          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-semibold text-slate-600">
+          <div className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-xs font-medium text-slate-500">
             <span className="inline-flex items-center gap-1">
-              <Fish className="size-3 text-navy-700" aria-hidden="true" />
+              <Fish className="size-3.5 text-navy-500" aria-hidden="true" />
               {selected.zone.fish.join(" & ")}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Waves className="size-3 text-navy-700" aria-hidden="true" />
+              <Waves className="size-3.5 text-navy-500" aria-hidden="true" />
               {formatWave(selected.result.waveM)}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Wind className="size-3 text-navy-700" aria-hidden="true" />
+              <Wind className="size-3.5 text-navy-500" aria-hidden="true" />
               {selected.result.windKnot} kt
             </span>
             <span className="inline-flex items-center gap-1">
-              <Navigation className="size-3 text-navy-700" aria-hidden="true" />
+              <Navigation className="size-3.5 text-navy-500" aria-hidden="true" />
               {selected.zone.distanceKm} km
             </span>
           </div>
@@ -188,7 +199,7 @@ export default function WeatherMapCard({
           <button
             type="button"
             onClick={() => onSelectZone(safeFallback.zone.id)}
-            className="inline-flex min-h-9.5 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-red-700"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-danger-500 px-3.5 py-2 text-xs font-bold text-white transition hover:opacity-95"
           >
             <AlertTriangle className="size-3.5" aria-hidden="true" />
             Ke {safeFallback.zone.code} Aman
@@ -196,13 +207,13 @@ export default function WeatherMapCard({
         ) : (
           <Link
             href="/planner"
-            className="inline-flex min-h-9.5 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#ff6d00] px-3.5 py-1.5 text-xs font-extrabold text-[#0e1636] transition hover:brightness-105"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-navy-800 transition hover:bg-slate-100"
           >
             <span>Atur Solar</span>
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </Link>
         )}
       </div>
-    </Card>
+    </section>
   );
 }

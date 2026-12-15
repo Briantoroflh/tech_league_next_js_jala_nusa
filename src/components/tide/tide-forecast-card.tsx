@@ -134,8 +134,8 @@ export function TideForecastCard({
   return (
     <section
       aria-labelledby="tide-title"
-      className={`rounded-3xl border border-slate-200 bg-white shadow-sm shadow-slate-900/5 ${
-        compact ? "rounded-2xl border-navy-100/90 p-4" : "p-5 sm:p-7"
+      className={`rounded-3xl border border-slate-200/90 bg-white shadow-sm shadow-slate-900/5 ${
+        compact ? "p-5 sm:p-6" : "p-5 sm:p-7"
       }`}
     >
       {/* Header Pasang Surut */}
@@ -487,61 +487,53 @@ export function TideForecastCard({
             />
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSelectedHour(5)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
-                selectedHour === 5
-                  ? "border-navy-700 bg-navy-700 text-white"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              05:00 Berangkat
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedHour(12)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
-                selectedHour === 12
-                  ? "border-navy-700 bg-navy-700 text-white"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              12:00 Pulang
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedHour(analysis.highest.hour)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
-                selectedHour === analysis.highest.hour
-                  ? "border-navy-700 bg-navy-700 text-white"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              Pasang Tertinggi
-            </button>
+          <div className="inline-flex flex-wrap gap-0.5 rounded-xl bg-slate-100 p-1">
+            {[
+              { label: "05:00", hour: 5 },
+              { label: "12:00", hour: 12 },
+              { label: "Puncak", hour: analysis.highest.hour },
+            ].map((btn) => (
+              <button
+                key={btn.label}
+                type="button"
+                onClick={() => setSelectedHour(btn.hour)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  selectedHour === btn.hour
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {btn.label}
+              </button>
+            ))}
             <button
               type="button"
               onClick={selectCurrentJakartaHour}
-              className="rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-[11px] font-bold text-navy-800 transition hover:bg-navy-100"
+              className="rounded-lg px-2.5 py-1 text-[11px] font-bold text-navy-700 transition hover:bg-white/70"
             >
-              Jam Sekarang
+              Sekarang
             </button>
           </div>
         </div>
 
         {/* Uji tinggi ombak pada animasi kapal */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5">
-          <span className="text-[11px] font-semibold text-slate-600">
-            Kondisi Ombak di Animasi:
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+          <span className="text-[11px] font-semibold text-slate-500">
+            Kondisi Ombak Animasi:
           </span>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pilih kondisi ombak di animasi">
+          <div
+            className="inline-flex flex-wrap gap-0.5 rounded-xl bg-slate-100 p-1"
+            role="group"
+            aria-label="Pilih kondisi ombak di animasi"
+          >
             {[
-              { label: `Data Asli (${analysis.current.waveM.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m)`, val: null },
-              { label: "Tenang 0,4 m", val: 0.4 },
-              { label: "Sedang 1,0 m", val: 1.0 },
-              { label: "Tinggi 2,0 m", val: 2.0 },
+              {
+                label: `Asli (${analysis.current.waveM.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m)`,
+                val: null,
+              },
+              { label: "Tenang", val: 0.4 },
+              { label: "Sedang", val: 1.0 },
+              { label: "Tinggi", val: 2.0 },
             ].map((opt) => {
               const active = waveOverrideM === opt.val;
               return (
@@ -550,12 +542,12 @@ export function TideForecastCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setWaveOverrideM(opt.val)}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
                     active
                       ? opt.val !== null && opt.val >= 1.6
-                        ? "border-amber-600 bg-amber-600 text-white"
-                        : "border-navy-700 bg-navy-700 text-white"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        ? "bg-amber-500 text-[#0e1636] shadow-xs"
+                        : "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   {opt.label}

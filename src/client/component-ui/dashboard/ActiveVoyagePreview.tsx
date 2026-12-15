@@ -5,13 +5,10 @@ import Link from "next/link";
 import {
   ArrowRight,
   Check,
-  ClipboardCheck,
   Clock3,
   Copy,
   MapPin,
-  Ship,
 } from "lucide-react";
-import { Card, CardTitle } from "@/client/component-ui/Card";
 import BoatIllustration from "@/client/component-ui/BoatIllustration";
 import { useChecklist } from "@/client/component-client/ChecklistProvider";
 import { CHECKLIST_GROUPS } from "@/lib/checklist";
@@ -51,105 +48,111 @@ export default function ActiveVoyagePreview({
   };
 
   return (
-    <Card className="flex min-w-0 flex-col justify-between gap-3.5">
+    <section
+      aria-labelledby="vessel-card-title"
+      className="flex min-w-0 flex-col justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
+    >
       <div>
-        <CardTitle
-          icon={<Ship size={20} />}
-          aside={
-            <Link
-              href="/pelayaran-aktif"
-              className="flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-ocean-dark transition hover:bg-blue-100"
-            >
-              Peta GPS <ArrowRight size={12} />
-            </Link>
-          }
-        >
-          Kapal &amp; Bekal Berangkat
-        </CardTitle>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-navy-700">
+              Kapal &amp; Bekal
+            </p>
+            <h2 id="vessel-card-title" className="mt-0.5 text-lg font-extrabold text-slate-900">
+              KM Bahari 02 &amp; Posisi Terakhir
+            </h2>
+          </div>
 
-        {/* Info Kapal Ringkas Sejajar (Tidak Memanjang ke Bawah) */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-3 sm:flex-row sm:items-center">
+          <Link
+            href="/pelayaran-aktif"
+            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-navy-800 transition hover:bg-slate-100"
+          >
+            Peta GPS <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* Kartu Ringkas Kapal */}
+        <div className="mt-4 flex flex-col gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 sm:flex-row sm:items-center">
           <BoatIllustration
-            className="h-24 w-full shrink-0 sm:w-32"
+            className="h-24 w-full shrink-0 rounded-xl sm:w-28"
             alt="Ilustrasi KM Bahari 02"
           />
 
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <strong className="text-sm font-extrabold text-ink">KM Bahari 02</strong>
+              <strong className="text-sm font-extrabold text-slate-900">
+                KM Bahari 02
+              </strong>
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                   tripCheckedIn
-                    ? "bg-emerald-600 text-white"
-                    : "bg-emerald-100 text-emerald-800"
+                    ? "bg-safe-700 text-white"
+                    : "bg-safe-50 text-safe-700"
                 }`}
               >
                 {tripCheckedIn ? "Sudah Bersandar ✓" : "Berlayar (65%)"}
               </span>
             </div>
 
-            <p className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-              <Clock3 className="size-3.5 shrink-0 text-navy-700" aria-hidden="true" />
-              <span>
-                Estimasi tiba: <strong className="text-ink">12:30 WIB</strong>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <Clock3 className="size-3.5 text-navy-500" aria-hidden="true" />
+                Tiba 12:30 WIB
               </span>
-            </p>
-            <p className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-              <MapPin className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-              <span>
-                GPS Terakhir: <strong className="text-ink">-7.0512, 106.4680</strong>
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="size-3.5 text-safe-700" aria-hidden="true" />
+                GPS: -7.0512, 106.4680
               </span>
-            </p>
+            </div>
 
-            <div className="pt-1">
+            <div className="pt-0.5">
               <button
                 type="button"
                 onClick={copyFamilyWa}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
                   waCopied
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                    : "border-navy-200 bg-white text-navy-800 hover:bg-navy-50"
+                    ? "border-safe-500 bg-safe-50 text-safe-700"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                 }`}
               >
                 {waCopied ? (
                   <Check className="size-3.5" aria-hidden="true" />
                 ) : (
-                  <Copy className="size-3.5" aria-hidden="true" />
+                  <Copy className="size-3.5 text-navy-500" aria-hidden="true" />
                 )}
-                <span>{waCopied ? "Tersalin! ✓" : "Salin Info WA Keluarga"}</span>
+                <span>{waCopied ? "Tersalin ke HP ✓" : "Salin Info WA Keluarga"}</span>
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Centang Cepat 4 Bekal Utama */}
+      {/* Centang Bekal Penting */}
       <div>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ink">
-            <ClipboardCheck className="size-4 text-navy-700" aria-hidden="true" />
-            Centang Bekal Penting ({readyCount}/{totalCount})
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-700">
+            Bekal Penting ({readyCount}/{totalCount} siap)
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3 text-xs font-bold">
             {readyCount < totalCount && (
               <button
                 type="button"
                 onClick={markAllReady}
-                className="rounded-lg bg-emerald-600 px-2 py-1 text-[10.5px] font-extrabold text-white transition hover:bg-emerald-700"
+                className="text-safe-700 hover:underline"
               >
                 Siapkan Semua
               </button>
             )}
             <Link
               href="/supplies-checklist"
-              className="text-[11px] font-bold text-navy-700 hover:underline"
+              className="text-navy-700 hover:underline"
             >
-              Semua →
+              Semua ({totalCount}) →
             </Link>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-2">
           {quickSupplies.map((item) => {
             const checked = Boolean(checkedItems[item.index]);
             return (
@@ -159,16 +162,16 @@ export default function ActiveVoyagePreview({
                 role="checkbox"
                 aria-checked={checked}
                 onClick={() => toggleItem(item.index)}
-                className={`flex min-h-10 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold transition ${
+                className={`flex min-h-10.5 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
                   checked
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                    ? "border-emerald-200 bg-safe-50/70 text-safe-700"
                     : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
                 <span
                   className={`grid size-4.5 shrink-0 place-items-center rounded-md border ${
                     checked
-                      ? "border-emerald-600 bg-emerald-600 text-white"
+                      ? "border-safe-700 bg-safe-700 text-white"
                       : "border-slate-300 bg-white text-transparent"
                   }`}
                 >
@@ -180,6 +183,6 @@ export default function ActiveVoyagePreview({
           })}
         </div>
       </div>
-    </Card>
+    </section>
   );
 }

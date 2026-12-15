@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { Bot, Send, Sparkles, Volume2 } from "lucide-react";
+import { Bot, Send, Volume2 } from "lucide-react";
 import type { ZoneSummaryItem } from "@/client/component-ui/dashboard/DashboardStats";
 import {
   formatRupiah,
@@ -45,41 +45,41 @@ export default function AssistantCard({
     const lower = question.toLowerCase();
 
     if (lower.includes("muara") || lower.includes("pasang") || lower.includes("surut")) {
-      return "Usahakan lewat muara saat air di atas 1,00 m (mulai 07:00 WIB ke atas) agar kapal tidak kandas. Anda bisa cek langsung di grafik Pasang Surut bawah.";
+      return "Lewati muara saat ketinggian air di atas 1,00 meter (mulai sekitar pukul 07:00 WIB ke atas) supaya lunas kapal tidak kandas.";
     }
 
     if (lower.includes("besar") || lower.includes("buruk") || lower.includes("ombak") || lower.includes("cuaca") || lower.includes("aman")) {
       return `${
         stormMode
-          ? `Cuaca kasar aktif: hindari Zona C (${formatWave(
+          ? `Cuaca kasar sedang aktif: hindari Zona C (${formatWave(
               dangerous?.result.waveM ?? 2.3,
-            )}). Pilihan teraman adalah ${best.zone.code} (${best.zone.name}) dengan ombak ${formatWave(
+            )}). Pilihan teraman saat ini adalah ${best.zone.code} (${best.zone.name}) dengan ombak ${formatWave(
               best.result.waveM,
             )}.`
-          : `Kondisi hari ini aman: ${best.zone.code} (${best.zone.name}) ombaknya tenang ${formatWave(
+          : `Hari ini laut aman: ${best.zone.code} (${best.zone.name}) ombaknya ${formatWave(
               best.result.waveM,
-            )} dengan angin ${best.result.windKnot} knot.${
+            )} dan angin ${best.result.windKnot} knot.${
               dangerous
-                ? ` Hindari Zona ${dangerous.zone.id} (${formatWave(dangerous.result.waveM)}).`
+                ? ` Zona ${dangerous.zone.id} (${formatWave(dangerous.result.waveM)}) sebaiknya dihindari.`
                 : ""
             }`
       }`;
     }
 
     if (lower.includes("untung") || lower.includes("ikan") || lower.includes("profit") || lower.includes("hitung")) {
-      return `Target terbaik hari ini: ${best.zone.code} (${best.zone.fish.join(
+      return `Target paling menguntungkan hari ini ada di ${best.zone.code} (${best.zone.fish.join(
         " & ",
-      )}). Kotor ${formatRupiah(best.result.grossIncome)}, bersih sekitar ${formatRupiah(
+      )}). Kotor ${formatRupiah(best.result.grossIncome)}, untung bersih sekitar ${formatRupiah(
         best.result.netProfit,
-      )} sesudah potong solar dan es.`;
+      )} setelah solar & es.`;
     }
 
     return `${selected.zone.code} (${selected.zone.name}) ${
       selected.result.blockedByDanger
-        ? `diblokir karena ombak ${formatWave(selected.result.waveM)}. Pindah ke ${best.zone.code}.`
-        : `ombaknya ${formatWave(selected.result.waveM)}, target ${selected.zone.fish.join(
+        ? `diblokir karena ombak ${formatWave(selected.result.waveM)}. Disarankan pindah ke ${best.zone.code}.`
+        : `punya ombak ${formatWave(selected.result.waveM)}, ikan ${selected.zone.fish.join(
             " & ",
-          )}, untung bersih ${formatRupiah(selected.result.netProfit)}.`
+          )}, dan estimasi bersih ${formatRupiah(selected.result.netProfit)}.`
     }`;
   };
 
@@ -100,27 +100,26 @@ export default function AssistantCard({
 
   return (
     <section
-      aria-label="Asisten JalaNusa"
-      className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-navy-800/35 bg-linear-to-b from-[#21429c] via-[#162f73] to-[#0e1d4a] p-4 text-white shadow-[0_6px_18px_rgba(14,22,54,0.16)]"
+      aria-labelledby="assistant-card-title"
+      className="flex min-w-0 flex-col justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
     >
       <div>
         <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15 text-amber-300 ring-1 ring-white/20">
-            <Bot className="size-5.5" aria-hidden="true" />
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-navy-700 text-white shadow-xs">
+            <Bot className="size-5" aria-hidden="true" />
           </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-sm font-extrabold sm:text-base">Tanya Asisten JalaNusa</h2>
-              <Sparkles className="size-3.5 text-amber-300" aria-hidden="true" />
-            </div>
-            <p className="text-[11px] text-sky-100/80">
-              Ketuk pertanyaan di bawah tanpa perlu mengetik.
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-navy-700">
+              Asisten JalaNusa
             </p>
+            <h2 id="assistant-card-title" className="text-lg font-extrabold text-slate-900">
+              Tanya Cepat Kondisi Laut
+            </h2>
           </div>
         </div>
 
-        {/* 2x2 Grid Tombol Pertanyaan Ringkas */}
-        <div className="mt-3 grid grid-cols-2 gap-1.5">
+        {/* 2x2 Tombol Tanya Cepat Tanpa Mengetik */}
+        <div className="mt-4 grid grid-cols-2 gap-2">
           {QUICK_PROMPTS.map((item) => {
             const active = lastQuestion === item.query;
             return (
@@ -128,10 +127,10 @@ export default function AssistantCard({
                 key={item.id}
                 type="button"
                 onClick={() => handleAsk(item.query)}
-                className={`min-h-9.5 rounded-xl border px-2.5 py-1.5 text-left text-[11.5px] font-bold leading-snug transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-300 ${
+                className={`min-h-10 rounded-xl border px-3 py-2 text-left text-xs font-semibold leading-snug transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-navy-700 ${
                   active
-                    ? "border-amber-300 bg-white/20 text-white"
-                    : "border-white/15 bg-white/10 text-sky-50 hover:bg-white/20"
+                    ? "border-navy-700 bg-navy-50 font-bold text-navy-900"
+                    : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
                 }`}
               >
                 {item.label}
@@ -140,42 +139,42 @@ export default function AssistantCard({
           })}
         </div>
 
-        {/* Kotak Jawaban Bahasa Sederhana */}
+        {/* Kotak Jawaban Nyaman Dibaca */}
         <div
           role="status"
-          className="mt-3 rounded-xl border border-emerald-300/30 bg-emerald-950/55 p-3 text-xs leading-relaxed text-emerald-50"
+          className="mt-4 rounded-2xl border border-navy-100/90 bg-navy-50/55 p-4 text-[13px] leading-relaxed text-slate-800"
         >
           <p>{activeReply}</p>
           <button
             type="button"
             onClick={() => onSpeakText(activeReply)}
-            className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition hover:bg-white/25"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-navy-200 bg-white px-3 py-1 text-xs font-bold text-navy-800 transition hover:bg-navy-50"
           >
-            <Volume2 className="size-3.5" aria-hidden="true" />
-            Bacakan Jawaban
+            <Volume2 className="size-3.5 text-[#ff6d00]" aria-hidden="true" />
+            Dengar Jawaban
           </button>
         </div>
       </div>
 
-      {/* Kotak Ketik Opsional */}
+      {/* Input Bebas Opsional */}
       <form
         onSubmit={submitQuestion}
-        className="flex items-center gap-1.5 rounded-xl border border-white/20 bg-navy-950/65 p-1"
+        className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-1.5 focus-within:border-navy-500 focus-within:bg-white"
       >
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Atau ketik pertanyaan lain…"
           aria-label="Ketik pertanyaan ke asisten JalaNusa"
-          className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-xs text-white outline-none placeholder:text-sky-200/60"
+          className="min-w-0 flex-1 bg-transparent px-3 py-1.5 text-xs text-slate-900 outline-none placeholder:text-slate-400 sm:text-sm"
         />
         <button
           type="submit"
           aria-label="Kirim pertanyaan"
           disabled={!query.trim()}
-          className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#ff6d00] text-[#0e1636] transition hover:brightness-105 disabled:opacity-45"
+          className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff6d00] text-[#0e1636] transition hover:brightness-105 disabled:opacity-40"
         >
-          <Send className="size-3.5" aria-hidden="true" />
+          <Send className="size-4" aria-hidden="true" />
         </button>
       </form>
     </section>
