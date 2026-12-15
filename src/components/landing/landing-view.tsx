@@ -6,6 +6,7 @@ import { PlanPreviewCard } from "./plan-preview-card";
 import { RolesAndFlowSection } from "./roles-and-flow-section";
 import { SafetySection } from "./safety-section";
 import { SystemStatus } from "./system-status";
+import { TideForecastCard } from "@/components/tide/tide-forecast-card";
 
 export function LandingView() {
   return (
@@ -22,8 +23,11 @@ export function LandingView() {
           <PlanPreviewCard />
         </div>
 
-        {/* 2. Simulator Interaktif Pra-Melaut (Slider Modal + Peta Radar + Badai + Live Trace) */}
+        {/* 2. Simulator Interaktif Pra-Melaut (Slider Modal + Peta Radar + Badai) */}
         <InteractivePlannerPreview />
+
+        {/* 2b. Prakiraan Pasang Surut Air Laut Interaktif 24 Jam */}
+        <TideForecastCard />
 
         {/* 3. 2 Peran & Stepper 4 Tahap Interaktif */}
         <RolesAndFlowSection />

@@ -9,6 +9,7 @@ import ZoneRecommendations from "@/client/component-ui/planner/ZoneRecommendatio
 import SeaMap from "@/client/component-ui/planner/SeaMap";
 import PlanSummary from "@/client/component-ui/planner/PlanSummary";
 import AgentTrace from "@/client/component-ui/planner/AgentTrace";
+import { TideForecastCard } from "@/components/tide/tide-forecast-card";
 import { ZONES, ZoneId, profit, rupiah } from "@/lib/data";
 
 export default function PlannerClient() {
@@ -22,6 +23,7 @@ export default function PlannerClient() {
   const [copied, setCopied] = useState(false);
 
   const zone = ZONES.find((z) => z.id === selected)!;
+  const departureHour = Number(form.departure.split(":")[0]) || 4;
 
   const askAI = async () => {
     setLoading(true);
@@ -92,6 +94,8 @@ export default function PlannerClient() {
             { title: "Hitung Untung Bersih", time: "04:14", source: "AI Engine" },
           ]}
         />
+
+        <TideForecastCard compact externalHour={departureHour} />
       </main>
     </div>
   );

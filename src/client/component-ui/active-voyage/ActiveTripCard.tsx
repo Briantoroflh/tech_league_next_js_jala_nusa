@@ -15,12 +15,16 @@ function LocationMap() {
   return (
     <CartoonRoutePinMap
       targetLatLng={[-6.2345, 106.8031]}
-      targetLabel="KM Bahari 02"
-      showRoute={false}
-      statusColor="#16a34a"
-      badgeText="Sinyal Terakhir GPS"
-      className="h-28 w-full"
-      zoom={12}
+      targetLabel="Titik Terakhir (Ada Sinyal)"
+      portLatLng={[-6.105, 106.805]}
+      portLabel="Dermaga"
+      showRoute={true}
+      signalRadiusKm={16}
+      statusColor="#ff6d00"
+      badgeText="Posisi Terakhir Sebelum Offline"
+      showZoomControls={true}
+      className="h-36 w-full"
+      zoom={11}
     />
   );
 }

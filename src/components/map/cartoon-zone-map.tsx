@@ -601,9 +601,173 @@ interface CartoonRoutePinMapProps {
   badgeText?: string;
   className?: string;
   zoom?: number;
+  signalRadiusKm?: number;
+  lostSignalPoint?: [number, number] | null;
+  lostSignalLabel?: string;
+  showZoomControls?: boolean;
 }
 
-/** Peta Leaflet gaya kartun untuk titik GPS kapal atau rute riwayat pelayaran. */
+function drawRoutePinOverlays(
+  Lmod: typeof L,
+  map: L.Map,
+  group: L.LayerGroup,
+  opts: {
+    targetLatLng: [number, number];
+    targetLabel: string;
+    portLatLng: [number, number];
+    portLabel: string;
+    showRoute: boolean;
+    statusColor: string;
+    zoom: number;
+    signalRadiusKm?: number;
+    lostSignalPoint?: [number, number] | null;
+    lostSignalLabel?: string;
+  },
+) {
+  const {
+    targetLatLng,
+    targetLabel,
+    portLatLng,
+    portLabel,
+    showRoute,
+    statusColor,
+    zoom,
+    signalRadiusKm,
+    lostSignalPoint,
+    lostSignalLabel,
+  } = opts;
+
+  group.clearLayers();
+  const boundsPts: [number, number][] = [targetLatLng];
+
+  // Lingkaran jangkauan sinyal internet / seluler dari pesisir (opsional)
+  if (signalRadiusKm && signalRadiusKm > 0) {
+    Lmod.circle(portLatLng, {
+      radius: signalRadiusKm * 1000,
+      color: "#0284c7",
+      weight: 2,
+      dashArray: "6 6",
+      fillColor: "#38bdf8",
+      fillOpacity: 0.14,
+      interactive: false,
+    }).addTo(group);
+  }
+
+  if (showRoute) {
+    boundsPts.push(portLatLng);
+    Lmod.polyline([portLatLng, targetLatLng], {
+      color: "#ff6d00",
+      weight: 3.5,
+      dashArray: "8 8",
+      className: "jn-route-dash",
+    }).addTo(group);
+
+    Lmod.marker(portLatLng, {
+      icon: Lmod.divIcon({
+        className: "",
+        html: buildPortStickerHtml(portLabel),
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      }),
+      interactive: false,
+    }).addTo(group);
+  } else {
+    Lmod.circle(targetLatLng, {
+      radius: 1400,
+      color: "#1f3c8f",
+      weight: 2,
+      fillColor: "#3b82f6",
+      fillOpacity: 0.18,
+    }).addTo(group);
+  }
+
+  // Proyeksi perkiraan gerak kapal di luar zona sinyal internet (mode sinyal hilang / telat)
+  if (lostSignalPoint) {
+    boundsPts.push(lostSignalPoint);
+    Lmod.polyline([targetLatLng, lostSignalPoint], {
+      color: "#dc2626",
+      weight: 3,
+      dashArray: "4 7",
+      opacity: 0.9,
+      interactive: false,
+    }).addTo(group);
+
+    Lmod.circle(lostSignalPoint, {
+      radius: 2100,
+      color: "#dc2626",
+      weight: 1.8,
+      dashArray: "4 4",
+      fillColor: "#ef4444",
+      fillOpacity: 0.16,
+      interactive: false,
+    }).addTo(group);
+
+    Lmod.marker(lostSignalPoint, {
+      icon: Lmod.divIcon({
+        className: "",
+        html: `
+          <div style="
+            display:inline-flex;
+            align-items:center;
+            gap:5px;
+            background:#fef2f2;
+            color:#991b1b;
+            border:2px solid #dc2626;
+            border-radius:12px;
+            padding:3px 8px;
+            box-shadow:0 3px 0 rgba(153,27,27,0.22);
+            transform:translate(-50%,-50%);
+            white-space:nowrap;
+            font-family:var(--font-jakarta),system-ui,sans-serif;
+          ">
+            <span style="width:8px;height:8px;border-radius:999px;background:#dc2626;"></span>
+            <span style="font-size:10px;font-weight:800;">${lostSignalLabel ?? "Tanpa Sinyal"}</span>
+          </div>
+        `,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      }),
+      zIndexOffset: 250,
+    }).addTo(group);
+  }
+
+  // Pin titik target utama (Last Known GPS sebelum internet hilang)
+  Lmod.marker(targetLatLng, {
+    icon: Lmod.divIcon({
+      className: "",
+      html: `
+        <div style="
+          display:inline-flex;
+          align-items:center;
+          gap:5px;
+          background:#ffffff;
+          color:#0f172a;
+          border:2.2px solid #0f172a;
+          border-radius:12px;
+          padding:4px 9px 4px 6px;
+          box-shadow:0 4px 0 rgba(15,23,42,0.25);
+          transform:translate(-50%,-50%);
+          white-space:nowrap;
+          font-family:var(--font-jakarta),system-ui,sans-serif;
+        ">
+          <span style="width:10px;height:10px;border-radius:999px;background:${statusColor};border:1.5px solid #0f172a;"></span>
+          <span style="font-size:10.5px;font-weight:800;">${targetLabel}</span>
+        </div>
+      `,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+    }),
+    zIndexOffset: 350,
+  }).addTo(group);
+
+  if (boundsPts.length > 1) {
+    map.fitBounds(boundsPts, { padding: [46, 46], maxZoom: 12, animate: false });
+  } else {
+    map.setView(targetLatLng, zoom, { animate: false });
+  }
+}
+
+/** Peta Leaflet gaya kartun untuk titik GPS kapal, batas sinyal internet, atau rute riwayat. */
 export function CartoonRoutePinMap({
   targetLatLng,
   targetLabel,
@@ -614,11 +778,54 @@ export function CartoonRoutePinMap({
   badgeText,
   className = "min-h-24",
   zoom = 12,
+  signalRadiusKm,
+  lostSignalPoint = null,
+  lostSignalLabel,
+  showZoomControls = false,
 }: CartoonRoutePinMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const leafletRef = useRef<typeof L | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+
+  const latestRef = useRef({
+    targetLatLng,
+    targetLabel,
+    portLatLng,
+    portLabel,
+    showRoute,
+    statusColor,
+    zoom,
+    signalRadiusKm,
+    lostSignalPoint,
+    lostSignalLabel,
+  });
+
+  useEffect(() => {
+    latestRef.current = {
+      targetLatLng,
+      targetLabel,
+      portLatLng,
+      portLabel,
+      showRoute,
+      statusColor,
+      zoom,
+      signalRadiusKm,
+      lostSignalPoint,
+      lostSignalLabel,
+    };
+  }, [
+    targetLatLng,
+    targetLabel,
+    portLatLng,
+    portLabel,
+    showRoute,
+    statusColor,
+    zoom,
+    signalRadiusKm,
+    lostSignalPoint,
+    lostSignalLabel,
+  ]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -633,8 +840,8 @@ export function CartoonRoutePinMap({
 
       leafletRef.current = Lmod;
       const map = Lmod.map(containerRef.current, {
-        center: targetLatLng,
-        zoom,
+        center: latestRef.current.targetLatLng,
+        zoom: latestRef.current.zoom,
         minZoom: 4,
         maxZoom: 16,
         zoomControl: false,
@@ -646,9 +853,12 @@ export function CartoonRoutePinMap({
       mapRef.current = map;
       layerGroupRef.current = group;
 
+      drawRoutePinOverlays(Lmod, map, group, latestRef.current);
+
       if ("ResizeObserver" in window && containerRef.current) {
         resizeObs = new ResizeObserver(() => {
           map.invalidateSize({ animate: false });
+          drawRoutePinOverlays(Lmod, map, group, latestRef.current);
         });
         resizeObs.observe(containerRef.current);
       }
@@ -664,8 +874,6 @@ export function CartoonRoutePinMap({
       layerGroupRef.current = null;
       leafletRef.current = null;
     };
-    // Init once on mount; marker/route updates handled by the second effect
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -673,70 +881,38 @@ export function CartoonRoutePinMap({
     const map = mapRef.current;
     const group = layerGroupRef.current;
     if (!Lmod || !map || !group) return;
+    drawRoutePinOverlays(Lmod, map, group, {
+      targetLatLng,
+      targetLabel,
+      portLatLng,
+      portLabel,
+      showRoute,
+      statusColor,
+      zoom,
+      signalRadiusKm,
+      lostSignalPoint,
+      lostSignalLabel,
+    });
+  }, [
+    targetLatLng,
+    targetLabel,
+    portLatLng,
+    portLabel,
+    showRoute,
+    statusColor,
+    zoom,
+    signalRadiusKm,
+    lostSignalPoint,
+    lostSignalLabel,
+  ]);
 
-    group.clearLayers();
-
-    if (showRoute) {
-      Lmod.polyline([portLatLng, targetLatLng], {
-        color: "#ff6d00",
-        weight: 3.5,
-        dashArray: "8 8",
-        className: "jn-route-dash",
-      }).addTo(group);
-
-      Lmod.marker(portLatLng, {
-        icon: Lmod.divIcon({
-          className: "",
-          html: buildPortStickerHtml(portLabel),
-          iconSize: [0, 0],
-          iconAnchor: [0, 0],
-        }),
-        interactive: false,
-      }).addTo(group);
-    } else {
-      Lmod.circle(targetLatLng, {
-        radius: 1400,
-        color: "#1f3c8f",
-        weight: 2,
-        fillColor: "#3b82f6",
-        fillOpacity: 0.2,
-      }).addTo(group);
-    }
-
-    Lmod.marker(targetLatLng, {
-      icon: Lmod.divIcon({
-        className: "",
-        html: `
-          <div style="
-            display:inline-flex;
-            align-items:center;
-            gap:5px;
-            background:#ffffff;
-            color:#0f172a;
-            border:2px solid #0f172a;
-            border-radius:12px;
-            padding:4px 9px 4px 6px;
-            box-shadow:0 3px 0 rgba(15,23,42,0.25);
-            transform:translate(-50%,-50%);
-            white-space:nowrap;
-            font-family:var(--font-jakarta),system-ui,sans-serif;
-          ">
-            <span style="width:10px;height:10px;border-radius:999px;background:${statusColor};border:1.5px solid #0f172a;"></span>
-            <span style="font-size:10.5px;font-weight:800;">${targetLabel}</span>
-          </div>
-        `,
-        iconSize: [0, 0],
-        iconAnchor: [0, 0],
-      }),
-      zIndexOffset: 300,
-    }).addTo(group);
-
-    if (showRoute) {
-      map.fitBounds([portLatLng, targetLatLng], { padding: [36, 36], animate: false });
-    } else {
-      map.setView(targetLatLng, zoom, { animate: false });
-    }
-  }, [targetLatLng, targetLabel, portLatLng, portLabel, showRoute, statusColor, zoom]);
+  const handleRecenter = () => {
+    const map = mapRef.current;
+    const Lmod = leafletRef.current;
+    const group = layerGroupRef.current;
+    if (!map || !Lmod || !group) return;
+    drawRoutePinOverlays(Lmod, map, group, latestRef.current);
+  };
 
   return (
     <div
@@ -748,6 +924,39 @@ export function CartoonRoutePinMap({
           <Globe2 className="size-3 text-navy-700" aria-hidden />
           {badgeText}
         </span>
+      )}
+
+      {showZoomControls && (
+        <div className="pointer-events-auto absolute bottom-6 right-2 z-[450] flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleRecenter}
+            title="Pusatkan kembali ke titik sinyal terakhir"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-900/20 bg-white/95 px-2 py-1 text-[10.5px] font-bold text-navy-800 shadow-sm transition hover:bg-navy-50"
+          >
+            <Crosshair className="size-3" aria-hidden />
+            <span className="hidden sm:inline">Fokus Titik</span>
+          </button>
+          <div className="inline-flex overflow-hidden rounded-xl border border-slate-900/20 bg-white/95 shadow-sm">
+            <button
+              type="button"
+              onClick={() => mapRef.current?.zoomOut()}
+              aria-label="Perkecil peta lokasi"
+              className="grid size-7 place-items-center text-slate-700 transition hover:bg-slate-100"
+            >
+              <Minus className="size-3.5" aria-hidden />
+            </button>
+            <span className="w-px bg-slate-200" aria-hidden />
+            <button
+              type="button"
+              onClick={() => mapRef.current?.zoomIn()}
+              aria-label="Perbesar peta lokasi"
+              className="grid size-7 place-items-center text-slate-700 transition hover:bg-slate-100"
+            >
+              <Plus className="size-3.5" aria-hidden />
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

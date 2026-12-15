@@ -6,6 +6,7 @@ import DashboardStats from "@/client/component-ui/dashboard/DashboardStats";
 import NotificationsPanel from "@/client/component-ui/dashboard/NotificationsPanel";
 import QuickActions from "@/client/component-ui/dashboard/QuickActions";
 import WeatherMapCard from "@/client/component-ui/dashboard/WeatherMapCard";
+import { TideForecastCard } from "@/components/tide/tide-forecast-card";
 
 export const metadata: Metadata = {
   title: "Dashboard Maritim | JalaNusa",
@@ -27,6 +28,7 @@ export default function DashboardPage() {
           <ActiveVoyagePreview />
           <NotificationsPanel />
         </section>
+        <TideForecastCard compact />
       </main>
     </div>
   );
