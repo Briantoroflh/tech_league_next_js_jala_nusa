@@ -47,6 +47,7 @@ export function TideForecastCard({
         : 5,
   });
   const [loading, setLoading] = useState(false);
+  const [waveOverrideM, setWaveOverrideM] = useState<number | null>(null);
 
   const selectedHour =
     hourChoice.ext === externalHour
@@ -84,6 +85,8 @@ export function TideForecastCard({
     () => analyzeTideHour(hours, selectedHour),
     [hours, selectedHour],
   );
+  const effectiveWaveM = waveOverrideM ?? analysis.current.waveM;
+  const waveSimulated = waveOverrideM !== null;
 
   // Hitung koordinat grafik SVG 24 jam
   const chartW = 680;
@@ -241,8 +244,13 @@ export function TideForecastCard({
             <span className="text-2xl font-extrabold text-navy-900">
               {formatMeter(analysis.current.depthM)}
             </span>
-            <span className="text-[11px] font-medium text-slate-500">
-              (Ombak {analysis.current.waveM.toLocaleString("id-ID", { maximumFractionDigits: 1 })} m)
+            <span
+              className={`text-[11px] font-semibold ${
+                effectiveWaveM >= 1.6 ? "text-amber-700" : "text-slate-500"
+              }`}
+            >
+              (Ombak {effectiveWaveM.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m
+              {waveSimulated ? " · Simulasi" : ""})
             </span>
           </div>
         </div>
@@ -288,10 +296,11 @@ export function TideForecastCard({
         <TideHarborCanvas
           hour={analysis.current.hour}
           depthM={analysis.current.depthM}
-          waveM={analysis.current.waveM}
+          waveM={effectiveWaveM}
           trend={analysis.trend}
           estuaryStatus={analysis.estuaryStatus}
           compact={compact}
+          waveSimulated={waveSimulated}
         />
       </div>
 
@@ -493,6 +502,40 @@ export function TideForecastCard({
             >
               Jam Sekarang
             </button>
+          </div>
+        </div>
+
+        {/* Uji tinggi ombak pada animasi kapal */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5">
+          <span className="text-[11px] font-semibold text-slate-600">
+            Kondisi Ombak di Animasi:
+          </span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pilih kondisi ombak di animasi">
+            {[
+              { label: `Data Asli (${analysis.current.waveM.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m)`, val: null },
+              { label: "Tenang 0,4 m", val: 0.4 },
+              { label: "Sedang 1,0 m", val: 1.0 },
+              { label: "Tinggi 2,0 m", val: 2.0 },
+            ].map((opt) => {
+              const active = waveOverrideM === opt.val;
+              return (
+                <button
+                  key={opt.val === null ? "live" : String(opt.val)}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setWaveOverrideM(opt.val)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                    active
+                      ? opt.val !== null && opt.val >= 1.6
+                        ? "border-amber-600 bg-amber-600 text-white"
+                        : "border-navy-700 bg-navy-700 text-white"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
