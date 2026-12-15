@@ -85,6 +85,13 @@ project. Bucket privat `uploads` hanya diakses dari kode server melalui
 `GET /api/health` memeriksa kedua layanan Neon dan mengembalikan HTTP `200` jika
 keduanya dapat diakses.
 
+### Dokumentasi API (Swagger)
+
+Swagger UI dapat dibuka di **[http://localhost:3000/api-docs](http://localhost:3000/api-docs)**. Spesifikasi OpenAPI tersedia di
+**[http://localhost:3000/api/openapi](http://localhost:3000/api/openapi)** dan
+didefinisikan di `src/lib/openapi.ts`. Setiap penambahan atau perubahan endpoint
+backend harus disertai pembaruan spesifikasi tersebut.
+
 ---
 
 ### 3. Menjalankan Project
