@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Waves,
 } from "lucide-react";
+import { TideHarborCanvas } from "@/components/tide/tide-harbor-canvas";
 import {
   SAFE_ESTUARY_DEPTH_M,
   analyzeTideHour,
@@ -282,8 +283,20 @@ export function TideForecastCard({
         </div>
       </div>
 
+      {/* Animasi Kapal & Tinggi Permukaan Air Muara Real-Time */}
+      <div className="mt-4">
+        <TideHarborCanvas
+          hour={analysis.current.hour}
+          depthM={analysis.current.depthM}
+          waveM={analysis.current.waveM}
+          trend={analysis.trend}
+          estuaryStatus={analysis.estuaryStatus}
+          compact={compact}
+        />
+      </div>
+
       {/* Grafik Kurva Pasang Surut 24 Jam Interaktif */}
-      <div className="mt-4 rounded-2xl border border-slate-200/80 bg-[#f7faff] p-3 sm:p-4">
+      <div className="mt-3 rounded-2xl border border-slate-200/80 bg-[#f7faff] p-3 sm:p-4">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
           <span className="font-semibold text-navy-800">
             Kurva Ketinggian Air 24 Jam (klik titik jam mana saja)
@@ -397,11 +410,11 @@ export function TideForecastCard({
           })}
 
           {/* Pill tinggi air tepat di atas titik aktif */}
-          <g transform={`translate(${Math.max(padL + 36, Math.min(chartW - padR - 36, selX))}, ${Math.max(15, selY - 12)})`}>
+          <g transform={`translate(${Math.max(padL + 40, Math.min(chartW - padR - 40, selX))}, ${Math.max(15, selY - 12)})`}>
             <rect
-              x="-34"
+              x="-38"
               y="-12"
-              width="68"
+              width="76"
               height="18"
               rx="9"
               fill="#0e1636"
@@ -414,7 +427,7 @@ export function TideForecastCard({
               fontWeight="800"
               fill="#ffffff"
             >
-              {analysis.current.timeLabel} · {analysis.current.depthM.toFixed(2)}m
+              {analysis.current.timeLabel} · {formatMeter(analysis.current.depthM)}
             </text>
           </g>
         </svg>
