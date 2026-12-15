@@ -1,0 +1,42 @@
+{
+  "Jawa Barat": {
+    "XJ015": {
+      "id": "Pelabuhan Muara Gembong (Bekasi)",
+      "en": "Muara Gembong (Bekasi) Port",
+      "latitude": -6.015212,
+      "longitude": 107.006766
+    },
+    "XJ016": {
+      "id": "Pelabuhan Tarumajaya (Bekasi)",
+      "en": "Tarumajaya (Bekasi) Port",
+      "latitude": -6.081512,
+      "longitude": 107.002109
+    },
+    "XJ017": {
+      "id": "Pelabuhan Cilamaya (Karawang)",
+      "en": "Cilamaya (Karawang) Port",
+      "latitude": -6.180987,
+      "longitude": 107.550609
+    }
+  },
+  "Jawa Tengah": {
+    "XK001": {
+      "id": "PPP Tasik Agung",
+      "en": "PPP Tasik Agung Port",
+      "latitude": -6.7015,
+      "longitude": 111.3408
+    },
+    "XK002": {
+      "id": "Pelabuhan Sarang",
+      "en": "Sarang Port",
+      "latitude": -6.736312,
+      "longitude": 111.672453
+    },
+    "XK003": {
+      "id": "Pelabuhan Pangkalan Sluke",
+      "en": "Pangkalan Sluke Port",
+      "latitude": -6.625488,
+      "longitude": 111.489047
+    }
+  }
+}
