@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { InteractivePlannerPreview } from "./interactive-planner-preview";
+import { MaritimeScene } from "./maritime-scene";
+import { PlanPreviewCard } from "./plan-preview-card";
+import { RolesAndFlowSection } from "./roles-and-flow-section";
+import { SafetySection } from "./safety-section";
+import { SystemStatus } from "./system-status";
+
+export function LandingView() {
+  return (
+    <div className="flex flex-col">
+      {/* 1. Hero Full-Bleed dengan Latar Laut 24 Jam + Cuplikan Rencana di Desktop */}
+      <section aria-labelledby="hero-title" className="w-full">
+        <MaritimeScene
+          rightSlot={
+            <div className="rounded-3xl bg-white/95 shadow-xl shadow-navy-900/20 backdrop-blur-md">
+              <PlanPreviewCard />
+            </div>
+          }
+        />
+      </section>
+
+      {/* Konten Landing (urutan mengikuti menu navigasi: Simulasi -> Peran & Alur -> Keselamatan -> Status API) */}
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-8 sm:py-10 lg:px-12">
+        {/* Di Mobile (< lg), Cuplikan Rencana langsung muncul tepat di bawah Hero */}
+        <div className="lg:hidden">
+          <PlanPreviewCard />
+        </div>
+
+        {/* 2. Simulator Interaktif Pra-Melaut (Modal + Peta Zona + Badai + Live Trace) */}
+        <InteractivePlannerPreview />
+
+        {/* 3. 2 Peran & Stepper 4 Tahap Interaktif */}
+        <RolesAndFlowSection />
+
+        {/* 4. Keselamatan Last Known GPS + Uji Telegram Posko & Salin WA */}
+        <SafetySection />
+
+        {/* 5. Status Integrasi API */}
+        <SystemStatus />
+
+        {/* 6. CTA Penutup 1-Klik */}
+        <section className="overflow-hidden rounded-3xl bg-gradient-to-r from-navy-900 via-navy-800 to-navy-700 p-6 text-white shadow-md sm:p-8">
+          <div className="flex flex-col items-start justify-between gap-5 lg:flex-row lg:items-center">
+            <div className="max-w-xl">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-navy-200">
+                Demo 1-Klik · Tanpa Login
+              </p>
+              <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                Siap uji langsung Workspace KM Bahari 02?
+              </h2>
+            </div>
+            <Link
+              href="/perencana"
+              className="group inline-flex min-h-13 w-full shrink-0 items-center justify-between gap-3 rounded-2xl bg-[#ff6d00] px-6 py-3.5 text-base font-bold text-[#0e1636] shadow-lg shadow-orange-600/30 transition hover:-translate-y-0.5 hover:brightness-105 sm:w-auto sm:justify-center"
+            >
+              <span>Buka Workspace Perencana</span>
+              <ArrowRight
+                className="size-5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                aria-hidden
+              />
+            </Link>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
