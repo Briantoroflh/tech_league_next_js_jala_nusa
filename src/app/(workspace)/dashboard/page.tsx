@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import ActiveVoyagePreview from "@/client/component-ui/dashboard/ActiveVoyagePreview";
-import AssistantCard from "@/client/component-ui/dashboard/AssistantCard";
-import DashboardHeaderClient from "@/client/component-client/DashboardHeaderClient";
-import DashboardStats from "@/client/component-ui/dashboard/DashboardStats";
-import NotificationsPanel from "@/client/component-ui/dashboard/NotificationsPanel";
-import QuickActions from "@/client/component-ui/dashboard/QuickActions";
-import WeatherMapCard from "@/client/component-ui/dashboard/WeatherMapCard";
+import ActiveVoyagePreview from "@/components/dashboard/active-voyage-preview";
+import AssistantCard from "@/components/dashboard/assistant-card";
+import DashboardHeaderClient from "@/client/dashboard-header-client";
+import DashboardStats from "@/components/dashboard/dashboard-stats";
+import NotificationsPanel from "@/components/dashboard/notifications-panel";
+import QuickActions from "@/components/dashboard/quick-actions";
+import WeatherMapCard from "@/components/dashboard/weather-map-card";
 
 export const metadata: Metadata = {
   title: "Dashboard Maritim | JalaNusa",

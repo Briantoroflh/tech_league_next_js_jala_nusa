@@ -1,4 +1,4 @@
-import type { DayPhase } from "@/client/component-client/WorkspaceTimeProvider";
+import type { DayPhase } from "@/client/workspace-time-provider";
 
 /** Ikon celestial terilustrasi (Matahari Terbit, Siang, Senja, dan Bulan Malam). */
 export function CelestialPhaseIcon({

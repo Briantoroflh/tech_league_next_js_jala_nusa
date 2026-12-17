@@ -30,7 +30,7 @@ import {
   triggerOverdueWatchdog,
   useJalaNusaState,
 } from "@/lib/jalanusa-store";
-import { LiveAgentTrace, type TraceStepItem } from "./live-agent-trace";
+import { LiveAgentTrace, type TraceStepItem } from "@/components/live-agent-trace";
 
 const CATEGORY_LABEL = {
   ALAT_TANGKAP: "Alat Tangkap",

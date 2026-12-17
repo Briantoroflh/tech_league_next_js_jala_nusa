@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { PlannerWorkspace } from "@/components/workspace/planner-workspace";
-import { WorkspaceHeader } from "@/components/workspace/workspace-header";
+import { PlannerWorkspace } from "@/client/planner-workspace";
+import { WorkspaceHeader } from "@/client/workspace-header";
 
 export const metadata: Metadata = {
   title: "Perencana Melaut — JalaNusa",

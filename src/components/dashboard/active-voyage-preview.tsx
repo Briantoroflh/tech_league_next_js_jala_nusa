@@ -6,8 +6,8 @@ import {
   MapPin,
   Ship,
 } from "lucide-react";
-import { Card, CardTitle } from "@/client/component-ui/Card";
-import BoatIllustration from "@/client/component-ui/BoatIllustration";
+import { Card, CardTitle } from "@/components/card";
+import BoatIllustration from "@/components/boat-illustration";
 
 export default function ActiveVoyagePreview() {
   return (
@@ -16,7 +16,7 @@ export default function ActiveVoyagePreview() {
         icon={<Ship size={20} />}
         aside={
           <Link
-            href="/pelayaran-aktif"
+            href="/pelayaran"
             className="flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[10px] font-bold text-ocean-dark transition hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean"
           >
             Lihat Semua <ArrowRight size={13} />
@@ -92,7 +92,7 @@ export default function ActiveVoyagePreview() {
             </div>
           </div>
           <Link
-            href="/pelayaran-aktif"
+            href="/pelayaran"
             className="ml-auto flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[10px] font-bold text-ocean-dark transition hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean"
           >
             Lihat Detail <ArrowRight size={12} />

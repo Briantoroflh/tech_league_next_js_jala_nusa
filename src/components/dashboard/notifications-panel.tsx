@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Bell, CloudSun, Fish, Ship } from "lucide-react";
-import { Card, CardTitle } from "@/client/component-ui/Card";
+import { Card, CardTitle } from "@/components/card";
 
 const notifications = [
   {
@@ -36,7 +36,7 @@ export default function NotificationsPanel() {
         icon={<Bell size={20} />}
         aside={
           <Link
-            href="/pelayaran-aktif"
+            href="/pelayaran"
             className="flex items-center gap-1 text-[10px] font-bold text-ocean transition hover:text-ocean-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean"
           >
             Lihat Semua <ArrowRight size={12} />

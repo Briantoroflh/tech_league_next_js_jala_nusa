@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import VoyageHistoryClient from "@/client/component-client/VoyageHistoryClient";
+import VoyageHistoryClient from "@/client/voyage-history-client";
 
 export const metadata: Metadata = {
   title: "Riwayat Pelayaran | JalaNusa",

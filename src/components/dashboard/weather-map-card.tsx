@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CloudSun, RefreshCw, Waves } from "lucide-react";
-import { Card, CardTitle } from "@/client/component-ui/Card";
+import { Card, CardTitle } from "@/components/card";
 import {
   CartoonZoneMap,
   adaptWorkspaceZonesToMap,
@@ -66,7 +66,7 @@ export default function WeatherMapCard() {
             </div>
           ))}
           <Link
-            href="/planner"
+            href="/perencana"
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#ff6d00] px-2.5 py-2 text-[11px] font-bold text-[#0e1636] shadow-xs transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
           >
             Lihat Detail <Waves size={13} />

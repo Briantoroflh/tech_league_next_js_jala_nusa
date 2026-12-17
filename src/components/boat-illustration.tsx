@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptionalWorkspaceTime } from "@/client/component-client/WorkspaceTimeProvider";
+import { useOptionalWorkspaceTime } from "@/client/workspace-time-provider";
 
 export default function BoatIllustration({
   className = "h-43 w-full",

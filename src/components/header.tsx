@@ -10,7 +10,7 @@ import {
   PHASE_META,
   useWorkspaceTime,
   type DayPhase,
-} from "@/client/component-client/WorkspaceTimeProvider";
+} from "@/client/workspace-time-provider";
 
 const PHOTO_STYLE_BY_PHASE: Record<DayPhase, string> = {
   pagi: "brightness-[0.95] saturate-[1.12] contrast-[1.04]",

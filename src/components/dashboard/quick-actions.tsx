@@ -7,18 +7,18 @@ import {
   Ship,
   Zap,
 } from "lucide-react";
-import { Card, CardTitle } from "@/client/component-ui/Card";
+import { Card, CardTitle } from "@/components/card";
 
 const actions = [
   {
     label: "Rencanakan\nMelaut",
-    href: "/planner",
+    href: "/perencana",
     Icon: Compass,
     tone: "border border-navy-200/80 bg-navy-50 text-navy-800 hover:bg-navy-100",
   },
   {
     label: "Lihat\nPelayaran Aktif",
-    href: "/pelayaran-aktif",
+    href: "/pelayaran",
     Icon: Ship,
     tone: "border border-sky-200/80 bg-sky-50 text-sky-800 hover:bg-sky-100",
   },

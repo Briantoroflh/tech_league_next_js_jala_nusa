@@ -8,10 +8,10 @@ import {
   ClipboardCheck,
   Utensils,
 } from "lucide-react";
-import { Card, CardTitle } from "@/client/component-ui/Card";
-import Header from "@/client/component-ui/Header";
-import HeaderTitle from "@/client/component-ui/HeaderTitle";
-import { useChecklist } from "@/client/component-client/ChecklistProvider";
+import { Card, CardTitle } from "@/components/card";
+import Header from "@/components/header";
+import HeaderTitle from "@/components/header-title";
+import { useChecklist } from "@/client/checklist-provider";
 import { CHECKLIST_GROUPS } from "@/lib/checklist";
 
 const groupIcons = {

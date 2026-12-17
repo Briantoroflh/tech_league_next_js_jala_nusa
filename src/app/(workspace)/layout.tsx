@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { ChecklistProvider } from "@/client/component-client/ChecklistProvider";
-import { WorkspaceTimeProvider } from "@/client/component-client/WorkspaceTimeProvider";
-import Sidebar, { MobileBottomNav } from "@/client/component-ui/Sidebar";
+import { ChecklistProvider } from "@/client/checklist-provider";
+import { WorkspaceTimeProvider } from "@/client/workspace-time-provider";
+import Sidebar, { MobileBottomNav } from "@/components/sidebar";
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (

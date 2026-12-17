@@ -265,7 +265,7 @@ export function InteractivePlannerPreview() {
           </div>
 
           <Link
-            href="/planner"
+            href="/perencana"
             className="group flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#ff6d00] px-4 py-2.5 text-sm font-bold text-[#0e1636] shadow-sm shadow-orange-500/20 transition hover:brightness-105"
           >
             <span>Setujui di Workspace Lengkap</span>

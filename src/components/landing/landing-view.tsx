@@ -52,7 +52,7 @@ export function LandingView() {
               </h2>
             </div>
             <Link
-              href="/planner"
+              href="/perencana"
               className="group inline-flex min-h-13 w-full shrink-0 items-center justify-between gap-3 rounded-2xl bg-[#ff6d00] px-6 py-3.5 text-base font-bold text-[#0e1636] shadow-lg shadow-orange-600/30 transition hover:-translate-y-0.5 hover:brightness-105 sm:w-auto sm:justify-center"
             >
               <span>Buka Workspace Perencana</span>
