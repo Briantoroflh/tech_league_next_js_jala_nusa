@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import DashboardClient from "@/client/component-client/DashboardClient";
-import DashboardHeaderClient from "@/client/component-client/DashboardHeaderClient";
+import DashboardClient from "@/client/dashboard-client";
+import DashboardHeaderClient from "@/client/dashboard-header-client";
 
 export const metadata: Metadata = {
   title: "Dashboard Maritim | JalaNusa",

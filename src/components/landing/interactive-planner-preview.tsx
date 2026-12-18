@@ -444,7 +444,7 @@ export function InteractivePlannerPreview() {
             </div>
 
             <Link
-              href="/planner"
+              href="/perencana"
               className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#ff6d00] px-4 py-3 text-sm font-extrabold text-[#0e1636] shadow-md shadow-orange-500/25 transition hover:brightness-105"
             >
               <span>Lanjut Setujui di Perencana</span>

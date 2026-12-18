@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import SuppliesChecklistClient from "@/client/component-client/SuppliesChecklistClient";
+import SuppliesChecklistClient from "@/client/supplies-checklist-client";
 
 export const metadata: Metadata = {
   title: "Checklist Bekal | JalaNusa",

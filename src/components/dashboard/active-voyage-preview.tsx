@@ -12,19 +12,19 @@ import {
   MapPin,
   Sailboat,
 } from "lucide-react";
-import BoatIllustration from "@/client/component-ui/BoatIllustration";
-import { useChecklist } from "@/client/component-client/ChecklistProvider";
+import BoatIllustration from "@/components/boat-illustration";
+import { useChecklist } from "@/client/checklist-provider";
 import { CHECKLIST_GROUPS } from "@/lib/checklist";
 
 interface ActiveVoyagePreviewProps {
-  tripCheckedIn: boolean;
+  tripCheckedIn?: boolean;
   embedded?: boolean;
 }
 
 const PRIORITY_SUPPLY_INDICES = [3, 4, 1, 8];
 
 export default function ActiveVoyagePreview({
-  tripCheckedIn,
+  tripCheckedIn = false,
   embedded = false,
 }: ActiveVoyagePreviewProps) {
   const { checkedItems, toggleItem, markAllReady } = useChecklist();
@@ -75,7 +75,7 @@ export default function ActiveVoyagePreview({
             </div>
 
             <Link
-              href="/pelayaran-aktif"
+              href="/pelayaran"
               className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-navy-800 transition hover:bg-slate-100"
             >
               Peta GPS <ArrowRight className="size-3.5" aria-hidden="true" />

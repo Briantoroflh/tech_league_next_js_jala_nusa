@@ -20,10 +20,10 @@ import {
   TrendingUp,
   Waves,
 } from "lucide-react";
-import Header from "@/client/component-ui/Header";
-import HeaderTitle from "@/client/component-ui/HeaderTitle";
-import { Card, CardTitle } from "@/client/component-ui/Card";
-import BoatIllustration from "@/client/component-ui/BoatIllustration";
+import Header from "@/components/header";
+import HeaderTitle from "@/components/header-title";
+import { Card, CardTitle } from "@/components/card";
+import BoatIllustration from "@/components/boat-illustration";
 import { CartoonRoutePinMap } from "@/components/map/cartoon-zone-map";
 import { DEMO_PORT, demoZones } from "@/lib/demo-data";
 

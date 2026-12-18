@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { VoyageWorkspace } from "@/components/workspace/voyage-workspace";
-import { WorkspaceHeader } from "@/components/workspace/workspace-header";
+import { VoyageWorkspace } from "@/client/voyage-workspace";
+import { WorkspaceHeader } from "@/client/workspace-header";
 
 export const metadata: Metadata = {
   title: "Pelayaran Aktif, Ceklis & Riwayat — JalaNusa",

@@ -1,10 +1,10 @@
 "use client";
 
 import { Clock3 } from "lucide-react";
-import Header from "@/client/component-ui/Header";
-import HeaderTitle from "@/client/component-ui/HeaderTitle";
-import { CelestialPhaseIcon } from "@/client/component-ui/CelestialPhaseIcon";
-import { useWorkspaceTime } from "@/client/component-client/WorkspaceTimeProvider";
+import Header from "@/components/header";
+import HeaderTitle from "@/components/header-title";
+import { CelestialPhaseIcon } from "@/components/celestial-phase-icon";
+import { useWorkspaceTime } from "@/client/workspace-time-provider";
 
 export default function DashboardHeaderClient() {
   const { phase, clockLabel, dateLabel, meta } = useWorkspaceTime();

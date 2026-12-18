@@ -9,7 +9,7 @@ import {
   Volume2,
   Waves,
 } from "lucide-react";
-import type { ZoneSummaryItem } from "@/client/component-ui/dashboard/DashboardStats";
+import type { ZoneSummaryItem } from "@/components/dashboard/dashboard-stats";
 import { formatRupiah, formatWave, type DemoZone } from "@/lib/demo-data";
 import { formatMeter } from "@/lib/tide-data";
 

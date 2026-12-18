@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { Bot, Send, Volume2 } from "lucide-react";
-import type { ZoneSummaryItem } from "@/client/component-ui/dashboard/DashboardStats";
+import type { ZoneSummaryItem } from "@/components/dashboard/dashboard-stats";
 import {
   formatRupiah,
   formatWave,

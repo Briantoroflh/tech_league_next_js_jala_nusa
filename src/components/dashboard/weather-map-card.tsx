@@ -9,7 +9,7 @@ import {
   Wind,
 } from "lucide-react";
 import { CartoonZoneMap } from "@/components/map/cartoon-zone-map";
-import type { ZoneSummaryItem } from "@/client/component-ui/dashboard/DashboardStats";
+import type { ZoneSummaryItem } from "@/components/dashboard/dashboard-stats";
 import {
   formatRupiah,
   formatWave,
@@ -173,7 +173,7 @@ export default function WeatherMapCard({
           </button>
         ) : (
           <Link
-            href="/planner"
+            href="/perencana"
             className="inline-flex items-center gap-1 text-xs font-extrabold text-navy-700 hover:underline"
           >
             <span>Atur Solar</span>

@@ -11,12 +11,12 @@ import {
   IconHistory,
   IconShip,
   IconWheel,
-} from "./SidebarIcons";
+} from "./sidebar-icons";
 
 export const WORKSPACE_NAV = [
   { href: "/dashboard", label: "Dashboard", shortLabel: "Beranda", Icon: IconDashboard },
-  { href: "/planner", label: "Perencana Melaut", shortLabel: "Rencana", Icon: IconCompass },
-  { href: "/pelayaran-aktif", label: "Pelayaran Aktif", shortLabel: "Berlayar", Icon: IconShip },
+  { href: "/perencana", label: "Perencana Melaut", shortLabel: "Rencana", Icon: IconCompass },
+  { href: "/pelayaran", label: "Pelayaran Aktif", shortLabel: "Berlayar", Icon: IconShip },
   { href: "/supplies-checklist", label: "Checklist Bekal", shortLabel: "Bekal", Icon: IconChecklist },
   { href: "/riwayat", label: "Riwayat Pelayaran", shortLabel: "Riwayat", Icon: IconHistory },
   { href: "/profil-kapal", label: "Profil Kapal", shortLabel: "Kapal", Icon: IconWheel },

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Anchor, ArrowRight, Compass, Fuel, Phone, Radio, ShieldCheck, Ship, UserRound } from "lucide-react";
-import Header from "@/client/component-ui/Header";
-import HeaderTitle from "@/client/component-ui/HeaderTitle";
-import { Card, CardTitle } from "@/client/component-ui/Card";
-import BoatIllustration from "@/client/component-ui/BoatIllustration";
+import Header from "@/components/header";
+import HeaderTitle from "@/components/header-title";
+import { Card, CardTitle } from "@/components/card";
+import BoatIllustration from "@/components/boat-illustration";
 import { SHIPS } from "@/lib/data";
 
 export const metadata: Metadata = {
@@ -99,7 +99,7 @@ export default function ProfilKapalPage() {
             </div>
 
             <Link
-              href="/planner"
+              href="/perencana"
               className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#ff6d00] px-4 py-2.5 text-sm font-bold text-[#0e1636] shadow-sm transition hover:brightness-105"
             >
               <Compass size={17} />

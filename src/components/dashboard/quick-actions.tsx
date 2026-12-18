@@ -8,7 +8,7 @@ import {
   History,
   Ship,
 } from "lucide-react";
-import { useChecklist } from "@/client/component-client/ChecklistProvider";
+import { useChecklist } from "@/client/checklist-provider";
 
 export default function QuickActions() {
   const { checkedItems } = useChecklist();
@@ -20,7 +20,7 @@ export default function QuickActions() {
       step: "1",
       label: "Hitung Modal & Ikan",
       hint: "Atur solar & es, AI carikan zona aman",
-      href: "/planner",
+      href: "/perencana",
       Icon: Compass,
       cardTone: "border-orange-200 bg-orange-50/70 hover:bg-orange-100/70",
       badgeTone: "bg-[#ff6d00] text-[#0e1636]",
@@ -40,7 +40,7 @@ export default function QuickActions() {
       step: "3",
       label: "Lapor Pulang & GPS",
       hint: "Kabari Posko Dermaga saat bersandar",
-      href: "/pelayaran-aktif",
+      href: "/pelayaran",
       Icon: Ship,
       cardTone: "border-sky-200 bg-sky-50/65 hover:bg-sky-100/70",
       badgeTone: "bg-navy-700 text-white",

@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { useChecklist } from "@/client/component-client/ChecklistProvider";
+import { useChecklist } from "@/client/checklist-provider";
 import DashboardStats, {
   type ZoneSummaryItem,
-} from "@/client/component-ui/dashboard/DashboardStats";
-import FishermanQuickPanel from "@/client/component-ui/dashboard/FishermanQuickPanel";
-import WeatherMapCard from "@/client/component-ui/dashboard/WeatherMapCard";
+} from "@/components/dashboard/dashboard-stats";
+import FishermanQuickPanel from "@/components/dashboard/fisherman-quick-panel";
+import WeatherMapCard from "@/components/dashboard/weather-map-card";
 import { TideForecastCard } from "@/components/tide/tide-forecast-card";
 import {
   demoZones,

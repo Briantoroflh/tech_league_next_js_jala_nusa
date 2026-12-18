@@ -9,7 +9,7 @@ import {
   Square,
   Volume2,
 } from "lucide-react";
-import { useChecklist } from "@/client/component-client/ChecklistProvider";
+import { useChecklist } from "@/client/checklist-provider";
 import {
   formatRupiah,
   formatWave,
@@ -229,7 +229,7 @@ export default function DashboardStats({
 
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
             <Link
-              href="/planner"
+              href="/perencana"
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#ff6d00] px-4 py-3 text-sm font-extrabold text-[#0e1636] shadow-sm shadow-orange-500/20 transition hover:brightness-105"
             >
               <span>Mulai Berangkat</span>

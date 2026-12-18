@@ -40,7 +40,7 @@ import {
   updateVesselProfile,
   useJalaNusaState,
 } from "@/lib/jalanusa-store";
-import { LiveAgentTrace, type TraceStepItem } from "./live-agent-trace";
+import { LiveAgentTrace, type TraceStepItem } from "@/components/live-agent-trace";
 
 const DEPARTURE_OPTIONS = ["03:30", "04:30", "05:30", "16:00"] as const;
 const DURATION_OPTIONS = [6, 8, 10, 12] as const;

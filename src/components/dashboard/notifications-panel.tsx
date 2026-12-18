@@ -164,7 +164,7 @@ export default function NotificationsPanel({
         })}
       </div>
 
-      {/* Daftar Bersih Ringkas (Maksimal 3 item teratas agar sejajar dengan Peta) */}
+      {/* Daftar Bersih Ringkas */}
       <ul className="mt-2 divide-y divide-slate-100">
         {visibleItems.slice(0, 3).map(({ id, time, title, tip, badge, badgeTone, Icon }) => {
           const isRead = readIds.includes(id);
