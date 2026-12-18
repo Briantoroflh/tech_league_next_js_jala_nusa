@@ -1,4 +1,4 @@
-import { Check, Crosshair, Fish, Waves, XCircle } from "lucide-react";
+import { Check, Crosshair, Waves, XCircle } from "lucide-react";
 import { Card, CardTitle } from "@/client/component-ui/Card";
 import { Zone, ZoneId, profit, rupiah } from "@/lib/data";
 
@@ -20,56 +20,69 @@ export default function ZoneRecommendations({
   done: boolean;
 }) {
   return (
-    <Card className="p-2!">
+    <Card>
       <CardTitle
-        icon={<Crosshair size={21} />}
+        icon={<Crosshair size={20} />}
         aside={
-          <span className="flex items-center gap-1 rounded-full bg-mint px-2 py-1 text-[10px] font-semibold text-green-800">
-            {done ? <>AI Analysis Selesai <Check size={12} /></> : "Menganalisis…"}
+          <span className="inline-flex items-center gap-1 rounded-full bg-safe-50 px-2.5 py-1 text-xs font-bold text-safe-700">
+            {done ? (
+              <>
+                Cuaca Terbaru <Check size={13} aria-hidden="true" />
+              </>
+            ) : (
+              "Mengecek…"
+            )}
           </span>
         }
       >
-        Rekomendasi Zona
+        2. Pilih Zona Aman
       </CardTitle>
 
-      <div className="grid grid-cols-1 gap-2 min-[440px]:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {zones.map((z) => {
           const active = z.id === selected;
           return (
             <button
               key={z.id}
+              type="button"
               disabled={z.avoided}
               onClick={() => onSelect(z.id)}
               aria-pressed={active}
-              className={`relative flex min-w-0 flex-col items-center rounded-xl border-2 px-1.5 pt-2 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700
-                ${active ? "border-navy-700 bg-navy-50/75 shadow-xs" : "border-line bg-slate-50/80"}
-                ${z.avoided ? "cursor-not-allowed border-red-200 bg-danger-soft" : "hover:border-navy-200"}`}
+              className={`relative flex min-w-0 flex-col justify-between rounded-2xl border-2 p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 ${
+                active
+                  ? "border-navy-700 bg-navy-50/70 shadow-xs"
+                  : "border-slate-200 bg-slate-50/60"
+              } ${
+                z.avoided
+                  ? "cursor-not-allowed border-rose-200 bg-danger-50/70 opacity-85"
+                  : "hover:border-navy-300"
+              }`}
             >
-              {active && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-safe-700 text-white shadow-xs">
-                <Check size={13} />
+              <div className="flex w-full items-center justify-between gap-1.5">
+                <h3 className="text-sm font-extrabold text-slate-900">Zona {z.id}</h3>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${badge[z.status]}`}>
+                  {z.status}
                 </span>
-              )}
-              <h3 className="text-xs font-extrabold">Zona {z.id}</h3>
-              {/* Ganti ikon dengan gambar ikan di /public/ikan/*.png */}
-              <Fish size={28} className="my-0.5 text-slate-500" strokeWidth={1.5} />
-              <p className="text-[10px] font-bold leading-tight">{z.fish}</p>
-              <p className="mt-0.5 flex items-center gap-1 text-[8px] text-muted">
-                <Waves size={10} className="shrink-0 text-ocean" /> Ombak: {z.wave.toString().replace(".", ",")} m
-              </p>
-              <span className={`mt-1 rounded-full px-2.5 py-0.5 text-[9px] font-extrabold ${badge[z.status]}`}>
-                {z.status}
-              </span>
+              </div>
+
+              <div className="mt-2 space-y-1">
+                <p className="text-xs font-bold leading-snug text-slate-800">{z.fish}</p>
+                <p className="flex items-center gap-1 text-xs font-medium text-slate-500">
+                  <Waves size={13} className="shrink-0 text-navy-600" aria-hidden="true" />
+                  Ombak {z.wave.toString().replace(".", ",")} m
+                </p>
+              </div>
 
               {z.avoided ? (
-                <span className="mt-1.5 flex w-full items-center justify-center gap-1 border-t border-red-200 py-1.5 text-[11px] font-bold text-danger">
-                <XCircle size={13} /> Dihindari AI
-                </span>
+                <p className="mt-3 flex items-center gap-1 border-t border-rose-200 pt-2 text-xs font-bold text-danger-500">
+                  <XCircle size={14} aria-hidden="true" />
+                  Ombak Tinggi
+                </p>
               ) : (
-                <span className="mt-1.5 w-full pb-1.5">
-                  <span className="block text-[8px] font-semibold leading-tight text-muted">Estimasi Untung Bersih</span>
-                  <span className="block text-[13px] font-extrabold text-lagoon-dark">{rupiah(profit(z))}</span>
-                </span>
+                <div className="mt-3 border-t border-slate-200/80 pt-2">
+                  <span className="block text-[11px] font-medium text-slate-500">Est. Untung</span>
+                  <span className="block text-sm font-extrabold text-safe-700">{rupiah(profit(z))}</span>
+                </div>
               )}
             </button>
           );

@@ -10,19 +10,10 @@ const icons = {
   tpi: RefreshCw,
 } as const;
 
-const SERVICE_COPY: Record<string, { label: string; metric: string }> = {
-  meteo: {
-    label: "Prakiraan Ombak & Angin (Open-Meteo)",
-    metric: "Data tinggi gelombang langsung",
-  },
-  telegram: {
-    label: "Grup Telegram Posko Dermaga",
-    metric: "Kirim jadwal berangkat & alarm telat",
-  },
-  tpi: {
-    label: "Daftar Harga Ikan TPI",
-    metric: "Perkiraan nilai jual tangkapan terbaru",
-  },
+const SERVICE_COPY: Record<string, { label: string }> = {
+  meteo: { label: "Cuaca Open-Meteo" },
+  telegram: { label: "Bot Telegram Posko" },
+  tpi: { label: "Harga Ikan TPI" },
 };
 
 export function SystemStatus() {
@@ -70,77 +61,55 @@ export function SystemStatus() {
     <section
       id="status"
       aria-labelledby="status-title"
-      className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
+      className="scroll-mt-24 flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-2xs sm:flex-row sm:items-center"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2
-            id="status-title"
-            className="text-xs font-bold uppercase tracking-[0.14em] text-navy-700"
-          >
-            Sumber Data &amp; Koneksi Sistem
-          </h2>
-          {liveWave && (
-            <p className="mt-1 text-xs font-semibold text-safe-700">
-              {liveWave} · dicek {checkedAt}
-            </p>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <h2 id="status-title" className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+          Koneksi Data:
+        </h2>
 
-        <button
-          type="button"
-          onClick={handleCheckLive}
-          disabled={checking}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-3.5 py-1.5 text-xs font-bold text-navy-800 transition hover:bg-navy-100 disabled:opacity-60"
-        >
-          {checking ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          ) : (
-            <RefreshCw className="size-3.5" aria-hidden />
-          )}
-          <span>{checking ? "Mengecek cuaca..." : "Cek Koneksi Cuaca Asli"}</span>
-        </button>
+        <ul className="flex flex-wrap items-center gap-2">
+          {systemStatus.map((s) => {
+            const Icon = icons[s.id];
+            const online = s.state === "online";
+            const copy = SERVICE_COPY[s.id] ?? { label: s.label };
+            return (
+              <li
+                key={s.id}
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-700"
+              >
+                <Icon className="size-3.5 text-navy-700" aria-hidden />
+                <span>{copy.label}</span>
+                <span
+                  className={`size-2 rounded-full ${online ? "bg-safe-700" : "bg-danger-500"}`}
+                  title={online ? "Aktif" : "Gangguan"}
+                />
+              </li>
+            );
+          })}
+        </ul>
+
+        {liveWave && (
+          <span className="text-xs font-semibold text-safe-700">
+            {liveWave}
+            {latencyMs !== null ? ` (${latencyMs} ms)` : ""} · {checkedAt}
+          </span>
+        )}
       </div>
 
-      <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {systemStatus.map((s) => {
-          const Icon = icons[s.id];
-          const online = s.state === "online";
-          const copy = SERVICE_COPY[s.id] ?? { label: s.label, metric: s.detail };
-          const subText =
-            s.id === "meteo" && latencyMs !== null
-              ? `Tersambung (${latencyMs} ms)`
-              : copy.metric;
-
-          return (
-            <li
-              key={s.id}
-              className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/75 p-3.5"
-            >
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-navy-700 shadow-xs">
-                <Icon className="size-[18px]" aria-hidden />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold leading-snug text-slate-900">
-                  {copy.label}
-                </p>
-                <p className="mt-0.5 truncate text-xs leading-snug text-slate-500">{subText}</p>
-              </div>
-              <span
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold uppercase tracking-wide ${
-                  online ? "bg-safe-50 text-safe-700" : "bg-danger-50 text-danger-500"
-                }`}
-              >
-                <span
-                  className={`size-1.5 rounded-full ${online ? "bg-safe-700" : "bg-danger-500"}`}
-                  aria-hidden
-                />
-                {online ? "Aktif" : "Gangguan"}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+      <button
+        type="button"
+        onClick={handleCheckLive}
+        disabled={checking}
+        className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-3.5 py-1.5 text-xs font-bold text-navy-800 transition hover:bg-navy-100 disabled:opacity-60"
+      >
+        {checking ? (
+          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+        ) : (
+          <RefreshCw className="size-3.5" aria-hidden />
+        )}
+        <span>{checking ? "Mengecek..." : "Cek Cuaca Asli"}</span>
+      </button>
     </section>
   );
 }

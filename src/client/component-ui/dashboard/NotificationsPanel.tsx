@@ -93,126 +93,128 @@ export default function NotificationsPanel({
   return (
     <section
       aria-labelledby="news-card-title"
-      className="flex min-w-0 flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
+      className="flex min-w-0 flex-col rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/5"
     >
-      <div>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-navy-700">
-              Informasi Terkini
-            </p>
-            <h2 id="news-card-title" className="mt-0.5 text-lg font-extrabold text-slate-900">
-              Kabar TPI &amp; Cuaca
-            </h2>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
+            Informasi Terkini
+          </p>
+          <h2 id="news-card-title" className="mt-0.5 text-base font-extrabold text-slate-900 sm:text-lg">
+            Kabar TPI &amp; Cuaca
+          </h2>
+        </div>
 
-          <div className="flex items-center gap-2">
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setReadIds(items.map((item) => item.id))}
-                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
-              >
-                <CheckCheck className="size-3.5 text-safe-700" aria-hidden="true" />
-                Tandai dibaca
-              </button>
-            )}
-            <Link
-              href="/riwayat"
-              className="inline-flex items-center gap-1 text-xs font-bold text-navy-700 hover:underline"
+        <div className="flex items-center gap-2">
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setReadIds(items.map((item) => item.id))}
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
             >
-              Riwayat <ArrowRight className="size-3.5" aria-hidden="true" />
-            </Link>
-          </div>
+              <CheckCheck className="size-3.5 text-safe-700" aria-hidden="true" />
+              Tandai dibaca
+            </button>
+          )}
+          <Link
+            href="/riwayat"
+            className="inline-flex items-center gap-1 text-xs font-bold text-navy-700 hover:underline"
+          >
+            Riwayat <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
         </div>
+      </div>
 
-        {/* Segmented Tabs Rapi */}
-        <div
-          role="tablist"
-          aria-label="Saring kabar TPI dan cuaca"
-          className="mt-4 inline-flex rounded-xl bg-slate-100 p-1"
-        >
-          {(
-            [
-              { id: "semua", label: "Semua" },
-              { id: "harga", label: "Harga Ikan" },
-              { id: "cuaca", label: "Cuaca" },
-            ] as const
-          ).map((tab) => {
-            const active = filter === tab.id;
-            return (
+      {/* Segmented Tabs Rapi */}
+      <div
+        role="tablist"
+        aria-label="Saring kabar TPI dan cuaca"
+        className="mt-3 inline-flex self-start rounded-xl bg-slate-100 p-1"
+      >
+        {(
+          [
+            { id: "semua", label: "Semua" },
+            { id: "harga", label: "Harga Ikan" },
+            { id: "cuaca", label: "Cuaca" },
+          ] as const
+        ).map((tab) => {
+          const active = filter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setFilter(tab.id)}
+              className={`relative rounded-lg px-3 py-1 text-xs font-bold transition ${
+                active
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              {tab.label}
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-2.5 bottom-0.5 border-b-2 border-navy-700"
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Daftar Bersih Ringkas (Maksimal 3 item teratas agar sejajar dengan Peta) */}
+      <ul className="mt-2 divide-y divide-slate-100">
+        {visibleItems.slice(0, 3).map(({ id, time, title, tip, badge, badgeTone, Icon }) => {
+          const isRead = readIds.includes(id);
+          const isOpen = expandedId === id;
+
+          return (
+            <li key={id}>
               <button
-                key={tab.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setFilter(tab.id)}
-                className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
-                  active
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-900"
-                }`}
+                aria-expanded={isOpen}
+                onClick={() => markRead(id)}
+                className="w-full py-2.5 text-left transition hover:bg-slate-50/70"
               >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+                <div className="flex items-start gap-2.5">
+                  <span
+                    className={`grid size-7 shrink-0 place-items-center rounded-lg ${
+                      isRead ? "bg-slate-100 text-slate-500" : "bg-navy-50 text-navy-700"
+                    }`}
+                  >
+                    <Icon className="size-3.5" aria-hidden="true" />
+                  </span>
 
-        {/* Daftar Bersih dengan Divider Tipis (Tanpa Border Berat per Kartu) */}
-        <ul className="mt-3 divide-y divide-slate-100">
-          {visibleItems.map(({ id, time, title, tip, badge, badgeTone, Icon }) => {
-            const isRead = readIds.includes(id);
-            const isOpen = expandedId === id;
-
-            return (
-              <li key={id}>
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => markRead(id)}
-                  className="w-full py-3 text-left transition hover:bg-slate-50/70"
-                >
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={`grid size-8 shrink-0 place-items-center rounded-xl ${
-                        isRead
-                          ? "bg-slate-100 text-slate-500"
-                          : "bg-navy-50 text-navy-700"
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        {time}
+                      </span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeTone}`}>
+                        {badge}
+                      </span>
+                    </div>
+                    <p
+                      className={`mt-0.5 text-xs leading-snug ${
+                        isRead ? "font-medium text-slate-700" : "font-bold text-slate-900"
                       }`}
                     >
-                      <Icon className="size-4" aria-hidden="true" />
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="text-[11px] font-semibold text-slate-400">
-                          {time}
-                        </span>
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeTone}`}>
-                          {badge}
-                        </span>
-                      </div>
-                      <p
-                        className={`mt-0.5 text-[13px] leading-snug ${
-                          isRead ? "font-medium text-slate-700" : "font-bold text-slate-900"
-                        }`}
-                      >
-                        {title}
+                      {title}
+                    </p>
+                    {isOpen && (
+                      <p className="jn-anim-enter mt-1.5 rounded-xl bg-slate-50 px-2.5 py-1.5 text-xs leading-relaxed text-slate-600">
+                        {tip}
                       </p>
-                      {isOpen && (
-                        <p className="mt-1.5 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
-                          {tip}
-                        </p>
-                      )}
-                    </div>
+                    )}
                   </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

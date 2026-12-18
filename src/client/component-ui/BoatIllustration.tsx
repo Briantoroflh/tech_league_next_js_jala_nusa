@@ -28,33 +28,33 @@ export default function BoatIllustration({
             {isNight ? (
               <>
                 <stop offset="0" stopColor="#09122c" />
-                <stop offset=".58" stopColor="#172b5e" />
-                <stop offset="1" stopColor="#263c78" />
+                <stop offset=".58" stopColor="#14285c" />
+                <stop offset="1" stopColor="#213d7d" />
               </>
             ) : isSunset ? (
               <>
-                <stop offset="0" stopColor="#3b3f7d" />
-                <stop offset=".55" stopColor="#d96b6b" />
-                <stop offset="1" stopColor="#ff9b54" />
+                <stop offset="0" stopColor="#1b3478" />
+                <stop offset=".58" stopColor="#355ca8" />
+                <stop offset="1" stopColor="#f7b277" />
               </>
             ) : (
               <>
-                <stop offset="0" stopColor="#5fa4e6" />
-                <stop offset=".56" stopColor="#f9d1a5" />
-                <stop offset="1" stopColor="#f6a66f" />
+                <stop offset="0" stopColor="#1e64cc" />
+                <stop offset=".56" stopColor="#4c98e8" />
+                <stop offset="1" stopColor="#bfe0ff" />
               </>
             )}
           </linearGradient>
           <linearGradient id="boat-scene-water" x1="0" y1="0" x2="0" y2="1">
             {isNight ? (
               <>
-                <stop offset="0" stopColor="#142b5e" />
+                <stop offset="0" stopColor="#152a59" />
                 <stop offset="1" stopColor="#081330" />
               </>
             ) : (
               <>
-                <stop offset="0" stopColor="#257b9b" />
-                <stop offset="1" stopColor="#073d69" />
+                <stop offset="0" stopColor="#2269ba" />
+                <stop offset="1" stopColor="#0e2a66" />
               </>
             )}
           </linearGradient>
@@ -87,8 +87,8 @@ export default function BoatIllustration({
         <path d="M0 174 Q45 161 89 174 T177 174 T267 169 T360 176" fill="none" stroke="#a6d8dd" strokeOpacity={isNight ? ".28" : ".62"} strokeWidth="4" />
         <path d="M0 213 Q50 198 102 214 T208 212 T320 209" fill="none" stroke="#8ac4d0" strokeOpacity={isNight ? ".2" : ".45"} strokeWidth="3" />
         <path d="M0 247 Q54 232 110 247 T222 247 T340 240" fill="none" stroke="#5aa2b8" strokeOpacity={isNight ? ".22" : ".5"} strokeWidth="3" />
-        <path d="M46 162 Q156 176 270 157 L245 196 Q153 216 70 188Z" fill="#062c4b" />
-        <path d="M60 164 Q159 177 260 160 L242 181 Q153 194 74 178Z" fill={isNight ? "#c2410c" : "#e75838"} />
+        <path d="M46 162 Q156 176 270 157 L245 196 Q153 216 70 188Z" fill="#0f255c" />
+        <path d="M60 164 Q159 177 260 160 L242 181 Q153 194 74 178Z" fill={isNight ? "#ea580c" : "#ff6d00"} />
         <path d="M86 132 H207 L237 159 H73Z" fill={isNight ? "#cbd5e1" : "#f3f5ed"} />
         <path d="M104 108 H180 V132 H95Z" fill={isNight ? "#e2e8f0" : "#f8faf8"} />
         <path d="M116 95 H153 V108 H108Z" fill={isNight ? "#e2e8f0" : "#f8faf8"} />

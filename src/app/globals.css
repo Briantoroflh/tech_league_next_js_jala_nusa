@@ -68,21 +68,196 @@ body {
   color: var(--color-ink);
 }
 
-/* Denyut pin GPS di kartu keselamatan */
-.jn-pin-ping::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 2px solid #ff6d00;
-  animation: jn-pin-pulse 3s ease-out infinite;
-}
-
+/* Keyframes (Compositor-Friendly: transform, opacity, stroke-dashoffset) */
 @keyframes jn-pin-pulse {
   60%,
   100% {
-    transform: scale(1.4);
+    transform: scale(1.45);
     opacity: 0;
+  }
+}
+
+@keyframes jn-route-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes jn-bob {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(1.5deg);
+  }
+}
+
+@keyframes jn-float-slow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes jn-packet-move {
+  0% {
+    transform: translateX(-8px) scale(0.75);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+    transform: translateX(6px) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateX(64px) scale(1);
+  }
+  100% {
+    transform: translateX(78px) scale(0.75);
+    opacity: 0;
+  }
+}
+
+@keyframes jn-radar-ring {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes jn-stage-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes jn-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes jn-scroll-reveal {
+  from {
+    opacity: 0.82;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes jn-dot-slide {
+  0% {
+    left: 0%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: calc(100% - 10px);
+    opacity: 0;
+  }
+}
+
+@keyframes jn-sail-route {
+  0% {
+    left: 8%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    left: 84%;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Denyut pin GPS di kartu keselamatan */
+  .jn-pin-ping::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 2px solid #ff6d00;
+    animation: jn-pin-pulse 2.6s ease-out infinite;
+  }
+
+  .jn-route-dash {
+    animation: jn-route-flow 1.2s linear infinite;
+  }
+
+  .jn-anim-bob {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: jn-bob 3.2s ease-in-out infinite;
+  }
+
+  .jn-anim-float {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: jn-float-slow 3.6s ease-in-out infinite;
+  }
+
+  .jn-anim-packet {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: jn-packet-move 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .jn-anim-radar {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: jn-radar-ring 2.4s ease-out infinite;
+  }
+
+  .jn-anim-dot-slide {
+    animation: jn-dot-slide 1.8s ease-in-out infinite;
+  }
+
+  .jn-anim-sail-route {
+    animation: jn-sail-route 4.6s ease-in-out infinite;
+  }
+
+  .jn-anim-enter {
+    animation: jn-stage-enter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .jn-scroll-reveal {
+      animation: jn-scroll-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 24%;
+    }
   }
 }
 
@@ -107,19 +282,6 @@ body {
 
 .jn-cartoon-map .leaflet-control-attribution a {
   color: #1f3c8f !important;
-}
-
-.jn-route-dash {
-  animation: jn-route-flow 1.4s linear infinite;
-}
-
-@keyframes jn-route-flow {
-  from {
-    stroke-dashoffset: 24;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
 }
 
 /* Custom accessible range slider (WebKit & Firefox separated per standard) */
@@ -195,11 +357,78 @@ body {
   box-shadow: 0 2px 6px rgba(14, 22, 54, 0.22);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
+/* Semantic Progress Ring (<progress class="jn-progress-ring">) */
+@property --jn-ring-val {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.jn-progress-ring-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+progress.jn-progress-ring {
+  --size: 56px;
+  --thickness: 6px;
+  --track-color: #e2e8f0;
+  --fill-color: #1f3c8f;
+  --jn-ring-val: 0;
+  appearance: none;
+  inline-size: var(--size);
+  block-size: var(--size);
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--fill-color) calc(var(--jn-ring-val) * 1%),
+    var(--track-color) 0
+  );
+  background-clip: border-area;
+  border: var(--thickness) solid transparent;
+  background-origin: border-box;
+  transition: --jn-ring-val 0s ease-in-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  progress.jn-progress-ring {
+    transition-duration: 0.45s;
+  }
+}
+
+progress.jn-progress-ring[value="100"] {
+  --fill-color: #0b7f55;
+}
+
+progress.jn-progress-ring::-webkit-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.jn-progress-ring::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+
+progress.jn-progress-ring::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+@supports not (background-clip: border-area) {
+  progress.jn-progress-ring {
+    mask-image: radial-gradient(
+      transparent calc(50% - var(--thickness)),
+      black calc(50% - var(--thickness) + 0.5px)
+    );
+    border: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  progress.jn-progress-ring {
+    forced-color-adjust: none;
+    --fill-color: CanvasText;
+    --track-color: Canvas;
   }
 }

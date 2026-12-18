@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { Map, Globe2 } from "lucide-react";
+import { Compass, Map } from "lucide-react";
 import { Card } from "@/client/component-ui/Card";
 import {
   CartoonZoneMap,
@@ -29,13 +29,15 @@ export default function SeaMap({
   const hasStorm = zones.some((z) => z.avoided || z.status === "BAHAYA");
 
   return (
-    <Card className="flex min-h-105 flex-col p-3!">
-      <div className="mb-2.5 flex flex-wrap items-center gap-2 px-0.5">
-        <Map size={20} className="shrink-0 text-navy-700" />
-        <h2 className="text-base font-extrabold text-ink">Peta Cuaca &amp; Zona Tangkap</h2>
-        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-navy-200 bg-navy-50 px-2.5 py-1 text-[11px] font-bold text-navy-700">
-          <Globe2 size={13} />
-          Peta Kartun Global · Radius {maxRadiusKm} km
+    <Card className="flex min-h-105 flex-col">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Map size={20} className="shrink-0 text-navy-700" aria-hidden="true" />
+          <h2 className="text-lg font-extrabold text-slate-900">Peta Zona &amp; Cuaca</h2>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-navy-50 px-3 py-1 text-xs font-bold text-navy-700">
+          <Compass size={13} aria-hidden="true" />
+          Jangkauan ~{maxRadiusKm} km
         </span>
       </div>
 
@@ -45,7 +47,8 @@ export default function SeaMap({
         maxRadiusKm={maxRadiusKm}
         stormMode={hasStorm}
         onSelectZone={onSelect}
-        className="min-h-96 flex-1 rounded-xl"
+        titleBadge="Teluk Pelabuhanratu"
+        className="min-h-88 flex-1 rounded-2xl"
       />
     </Card>
   );

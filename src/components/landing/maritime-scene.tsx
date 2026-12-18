@@ -1467,47 +1467,45 @@ export function MaritimeScene({ rightSlot }: MaritimeSceneProps) {
     >
       <canvas ref={canvasRef} aria-hidden className="absolute inset-0 block size-full" />
 
-      <div className="pointer-events-none relative z-10 mx-auto w-full max-w-[1440px] px-4 pb-28 pt-24 sm:px-8 sm:pb-32 sm:pt-28 lg:px-12 lg:pb-24 lg:pt-24">
-        <div className="grid gap-8 lg:grid-cols-[1.12fr_0.88fr] lg:items-center lg:gap-12">
+      <div className="pointer-events-none relative z-10 mx-auto w-full max-w-[1320px] px-4 pb-24 pt-24 sm:px-8 sm:pb-28 sm:pt-28 lg:px-10 lg:pb-20 lg:pt-24">
+        <div className="grid gap-8 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:gap-10">
           <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#081333]/55 px-3.5 py-1.5 text-xs font-bold text-sky-100 backdrop-blur-md">
+              <span className="size-2 rounded-full bg-emerald-400" aria-hidden />
+              Pendamping Nakhoda &amp; Posko Dermaga · Gratis Tanpa Login
+            </span>
+
             <h1
               id="hero-title"
-              className="text-[34px] font-extrabold leading-[1.06] tracking-[-0.025em] [text-shadow:0_4px_24px_rgba(10,22,56,0.38)] sm:text-5xl xl:text-[56px]"
+              className="mt-4 text-[34px] font-extrabold leading-[1.08] tracking-[-0.025em] [text-shadow:0_4px_24px_rgba(10,22,56,0.42)] sm:text-5xl xl:text-[54px]"
             >
               Melaut Lebih Aman,
               <br />
               Incar <span className="text-[#ffa94d]">Ikan Paling Cuan.</span>
             </h1>
 
-            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/95 [text-shadow:0_2px_14px_rgba(10,22,56,0.28)] sm:text-lg">
-              Cek ombak real-time, prediksi ikan &amp; untung bersih tiap zona, hingga lapor Posko
-              Dermaga lewat Telegram.
+            <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-white/95 [text-shadow:0_2px_14px_rgba(10,22,56,0.32)] sm:text-lg">
+              Cukup atur modal solar &amp; es—JalaNusa langsung pilihkan zona aman, hitung untung
+              bersih, dan laporkan jadwal ke Posko Telegram.
             </p>
 
             <div className="pointer-events-auto mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <Link
-                href="/dashboard"
-                className="group inline-flex min-h-13 items-center justify-between gap-2.5 rounded-2xl bg-[#ff6d00] px-5 py-3.5 text-left text-sm font-bold text-[#0e1636] shadow-lg shadow-orange-600/30 transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 sm:justify-center sm:whitespace-nowrap sm:text-[15px]"
-              >
-                <span>Coba Akun Demo Nakhoda (KM Bahari 02)</span>
-                <ArrowRight
-                  className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5 sm:size-5"
-                  aria-hidden
-                />
-              </Link>
-
               <a
                 href="#simulasi"
-                className="inline-flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-white/30 bg-[#0b1536]/60 px-4 py-3.5 text-sm font-bold text-white shadow-sm backdrop-blur-md transition hover:bg-[#0b1536]/80"
+                className="group inline-flex min-h-12 items-center justify-between gap-2.5 rounded-2xl bg-[#ff6d00] px-6 py-3.5 text-left text-sm font-extrabold text-[#0e1636] shadow-lg shadow-orange-600/30 transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 sm:justify-center sm:whitespace-nowrap sm:text-[15px]"
               >
-                <PlayCircle className="size-4 shrink-0" aria-hidden />
-                Uji Simulasi Cuan
+                <PlayCircle className="size-4.5 shrink-0" aria-hidden />
+                <span>Coba Simulasi Gratis</span>
               </a>
-            </div>
 
-            <p className="mt-3 text-xs font-medium text-sky-100/80 [text-shadow:0_1px_8px_rgba(10,22,56,0.35)]">
-              Gratis tanpa login · Memakai data contoh KM Bahari 02
-            </p>
+              <Link
+                href="/dashboard"
+                className="inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-white/30 bg-[#0b1536]/65 px-5 py-3.5 text-sm font-bold text-white shadow-sm backdrop-blur-md transition hover:bg-[#0b1536]/85"
+              >
+                <span>Buka Demo KM Bahari 02</span>
+                <ArrowRight className="size-4 shrink-0" aria-hidden />
+              </Link>
+            </div>
           </div>
 
           {rightSlot && (

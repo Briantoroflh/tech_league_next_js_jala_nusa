@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import {
+  Anchor,
   ArrowRight,
   Check,
   Clock3,
+  Compass,
   Copy,
   MapPin,
+  Sailboat,
 } from "lucide-react";
 import BoatIllustration from "@/client/component-ui/BoatIllustration";
 import { useChecklist } from "@/client/component-client/ChecklistProvider";
@@ -15,12 +18,14 @@ import { CHECKLIST_GROUPS } from "@/lib/checklist";
 
 interface ActiveVoyagePreviewProps {
   tripCheckedIn: boolean;
+  embedded?: boolean;
 }
 
 const PRIORITY_SUPPLY_INDICES = [3, 4, 1, 8];
 
 export default function ActiveVoyagePreview({
   tripCheckedIn,
+  embedded = false,
 }: ActiveVoyagePreviewProps) {
   const { checkedItems, toggleItem, markAllReady } = useChecklist();
   const [waCopied, setWaCopied] = useState(false);
@@ -32,6 +37,7 @@ export default function ActiveVoyagePreview({
 
   const readyCount = checkedItems.filter(Boolean).length;
   const totalCount = checkedItems.length;
+  const tripPct = tripCheckedIn ? 100 : 65;
 
   const copyFamilyWa = async () => {
     const text = tripCheckedIn
@@ -49,49 +55,80 @@ export default function ActiveVoyagePreview({
 
   return (
     <section
-      aria-labelledby="vessel-card-title"
-      className="flex min-w-0 flex-col justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
+      aria-labelledby={embedded ? undefined : "vessel-card-title"}
+      className={
+        embedded
+          ? "grid min-w-0 gap-5 lg:grid-cols-[1.1fr_0.9fr] lg:items-start"
+          : "flex min-w-0 flex-col justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
+      }
     >
       <div>
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-navy-700">
-              Kapal &amp; Bekal
-            </p>
-            <h2 id="vessel-card-title" className="mt-0.5 text-lg font-extrabold text-slate-900">
-              KM Bahari 02 &amp; Posisi Terakhir
-            </h2>
+        {!embedded && (
+          <div className="mb-4 flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-navy-700">
+                Kapal &amp; Bekal
+              </p>
+              <h2 id="vessel-card-title" className="mt-0.5 text-lg font-extrabold text-slate-900">
+                KM Bahari 02 &amp; Posisi Terakhir
+              </h2>
+            </div>
+
+            <Link
+              href="/pelayaran-aktif"
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-navy-800 transition hover:bg-slate-100"
+            >
+              Peta GPS <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
           </div>
+        )}
 
-          <Link
-            href="/pelayaran-aktif"
-            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-navy-800 transition hover:bg-slate-100"
-          >
-            Peta GPS <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-
-        {/* Kartu Ringkas Kapal */}
-        <div className="mt-4 flex flex-col gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 sm:flex-row sm:items-center">
+        {/* Kartu Ringkas Kapal + Progress Ring Pelayaran */}
+        <div className="flex flex-col gap-3.5 rounded-2xl bg-slate-50/90 p-3.5 sm:flex-row sm:items-center">
           <BoatIllustration
             className="h-24 w-full shrink-0 rounded-xl sm:w-28"
             alt="Ilustrasi KM Bahari 02"
           />
 
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <strong className="text-sm font-extrabold text-slate-900">
-                KM Bahari 02
-              </strong>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  tripCheckedIn
-                    ? "bg-safe-700 text-white"
-                    : "bg-safe-50 text-safe-700"
-                }`}
-              >
-                {tripCheckedIn ? "Sudah Bersandar ✓" : "Berlayar (65%)"}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <strong className="text-sm font-extrabold text-slate-900">
+                  KM Bahari 02
+                </strong>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                    tripCheckedIn
+                      ? "bg-safe-700 text-white"
+                      : "bg-safe-50 text-safe-700"
+                  }`}
+                >
+                  {tripCheckedIn ? "Sudah Bersandar ✓" : "Sedang Berlayar"}
+                </span>
+              </div>
+
+              <div className="jn-progress-ring-wrap shrink-0">
+                <progress
+                  value={tripPct}
+                  max={100}
+                  aria-label="Progres pelayaran KM Bahari 02"
+                  aria-valuetext={tripCheckedIn ? "100%, sudah bersandar" : "65%, sedang berlayar"}
+                  className="jn-progress-ring"
+                  style={
+                    {
+                      "--size": "44px",
+                      "--thickness": "5px",
+                      "--jn-ring-val": tripPct,
+                    } as CSSProperties
+                  }
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute text-[10px] font-extrabold text-navy-900"
+                >
+                  {tripPct}%
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
@@ -122,6 +159,54 @@ export default function ActiveVoyagePreview({
                 )}
                 <span>{waCopied ? "Tersalin ke HP ✓" : "Salin Info WA Keluarga"}</span>
               </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Jalur Pelayaran Mini (Posisi Perahu Aman Tanpa Bertabrakan) */}
+        <div className="mt-3 rounded-2xl border border-sky-100 bg-linear-to-r from-sky-50/70 via-navy-50/45 to-safe-50/55 px-5 py-3">
+          <div className="relative flex items-center justify-between">
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-8 top-3.5 border-t-2 border-dashed border-navy-200"
+            />
+            {!tripCheckedIn && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0.5 z-20 -translate-x-1/2 transition-all duration-500"
+                style={{ left: "72%" }}
+              >
+                <span className="jn-anim-bob grid size-6 place-items-center rounded-full bg-[#ff6d00] text-[#0e1636] shadow-sm ring-2 ring-white">
+                  <Sailboat className="size-3.5" />
+                </span>
+              </div>
+            )}
+
+            <div className="relative z-10 flex flex-col items-center text-center">
+              <span className="grid size-7 place-items-center rounded-full bg-navy-800 text-white">
+                <Anchor className="size-3" aria-hidden="true" />
+              </span>
+              <span className="mt-1 text-[11px] font-bold text-slate-700">Dermaga</span>
+            </div>
+
+            <div className="relative z-10 flex flex-col items-center text-center">
+              <span className="grid size-7 place-items-center rounded-full bg-safe-700 text-white">
+                <Compass className="size-3" aria-hidden="true" />
+              </span>
+              <span className="mt-1 text-[11px] font-bold text-safe-700">Zona B</span>
+            </div>
+
+            <div className="relative z-10 flex flex-col items-center text-center">
+              <span
+                className={`grid size-7 place-items-center rounded-full text-white ${
+                  tripCheckedIn ? "bg-safe-700" : "bg-sky-600"
+                }`}
+              >
+                <MapPin className="size-3" aria-hidden="true" />
+              </span>
+              <span className="mt-1 text-[11px] font-bold text-slate-700">
+                {tripCheckedIn ? "Sandar ✓" : "Sandar 12:30"}
+              </span>
             </div>
           </div>
         </div>

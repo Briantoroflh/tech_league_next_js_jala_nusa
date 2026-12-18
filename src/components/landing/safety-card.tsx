@@ -13,14 +13,28 @@ import {
 import { CartoonRoutePinMap } from "@/components/map/cartoon-zone-map";
 import { DEMO_PORT } from "@/lib/demo-data";
 
-export function SafetyCard() {
+interface SafetyCardProps {
+  forcedOverdue?: boolean;
+  onToggleOverdue?: () => void;
+}
+
+export function SafetyCard({ forcedOverdue, onToggleOverdue }: SafetyCardProps) {
   const [coords, setCoords] = useState({
     lat: -7.0512,
     lng: 106.468,
     label: "Sinyal internet terakhir masuk 06:15 WIB",
   });
   const [locating, setLocating] = useState(false);
-  const [overdueAlert, setOverdueAlert] = useState(false);
+  const [internalOverdue, setInternalOverdue] = useState(false);
+
+  const overdueAlert = forcedOverdue ?? internalOverdue;
+  const handleToggle = () => {
+    if (onToggleOverdue) {
+      onToggleOverdue();
+    } else {
+      setInternalOverdue((v) => !v);
+    }
+  };
 
   const handleTestGps = () => {
     if (!("geolocation" in navigator)) {
@@ -54,41 +68,45 @@ export function SafetyCard() {
   };
 
   return (
-    <section
+    <article
       aria-labelledby="safety-title"
-      className="flex flex-col justify-between gap-4 rounded-3xl border border-navy-800/70 bg-linear-to-br from-[#0c1a42] via-[#12265c] to-[#1a367d] p-5 text-white shadow-md sm:p-6"
+      className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6"
     >
       {/* Header Kartu */}
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-sky-200">
-            <ShieldCheck className="size-3.5" aria-hidden />
-            Keselamatan Kapal
+          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-navy-700">
+            <ShieldCheck className="size-4" aria-hidden />
+            Pelacak Titik GPS Terakhir
           </span>
-          <h2 id="safety-title" className="mt-2 text-xl font-extrabold leading-snug tracking-tight">
+          <h3
+            id="safety-title"
+            className="mt-1 text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl"
+          >
             Lokasi Terakhir Sebelum Sinyal Hilang
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-sky-100/85 sm:text-sm">
-            Saat sinyal seluler masih masuk di pesisir, posisi kapal otomatis tersimpan. Jika kapal
-            keluar ke tengah laut tanpa internet dan telat pulang, Posko melacak titik terakhir ini.
+          </h3>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-sm">
+            Saat sinyal masih masuk di pesisir, posisi kapal otomatis tersimpan agar Posko tahu titik
+            pencarian bila kapal telat pulang.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => setOverdueAlert((v) => !v)}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+          aria-pressed={overdueAlert}
+          onClick={handleToggle}
+          className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
             overdueAlert
-              ? "border-amber-300 bg-amber-500 text-[#0e1636]"
-              : "border-white/20 bg-white/10 text-sky-100 hover:bg-white/20"
+              ? "border-amber-400 bg-warn-50 text-amber-900"
+              : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
           }`}
         >
-          <Radio className="size-3" aria-hidden />
-          {overdueAlert ? "Mode Normal" : "Simulasi Sinyal Hilang & Telat"}
+          <Radio className={`size-3.5 ${overdueAlert ? "animate-pulse text-amber-700" : ""}`} aria-hidden />
+          {overdueAlert ? "Kembali Normal" : "Simulasi Sinyal Hilang"}
         </button>
       </div>
 
-      {/* Peta Interaktif Leaflet: Dermaga -> Batas Sinyal -> Titik Terakhir Sebelum Offline */}
+      {/* Peta Interaktif Leaflet */}
       <div className="space-y-2">
         <CartoonRoutePinMap
           portLatLng={DEMO_PORT.latLng}
@@ -100,14 +118,16 @@ export function SafetyCard() {
           lostSignalPoint={overdueAlert ? [-7.115, 106.348] : null}
           lostSignalLabel="Tengah Laut (Tanpa Internet)"
           statusColor={overdueAlert ? "#f59e0b" : "#ff6d00"}
-          badgeText={overdueAlert ? "Area Pencarian · Sinyal Hilang > 90m" : "Jangkauan Sinyal Internet Pesisir"}
+          badgeText={
+            overdueAlert ? "Area Pencarian · Sinyal Hilang > 90m" : "Jangkauan Sinyal Pesisir"
+          }
           showZoomControls={true}
-          className="h-56 w-full rounded-2xl border-white/20 sm:h-60"
+          className="h-56 w-full rounded-2xl border-slate-200 sm:h-60"
         />
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-sky-100/85">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3 border-t-2 border-dashed border-sky-400" aria-hidden />
+            <span className="h-0.5 w-3 border-t-2 border-dashed border-sky-500" aria-hidden />
             Batas sinyal internet pesisir
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -115,9 +135,9 @@ export function SafetyCard() {
             Titik terakhir sebelum offline
           </span>
           {overdueAlert && (
-            <span className="inline-flex items-center gap-1.5 font-semibold text-amber-200">
-              <WifiOff className="size-3" aria-hidden />
-              Jalur perkiraan tanpa sinyal
+            <span className="jn-anim-enter inline-flex items-center gap-1.5 font-semibold text-amber-800">
+              <WifiOff className="size-3.5" aria-hidden />
+              Perkiraan jalur tanpa sinyal
             </span>
           )}
         </div>
@@ -125,7 +145,7 @@ export function SafetyCard() {
 
       {/* Koordinat + Aksi GPS & Google Maps */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-navy-950/65 p-3 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 p-3">
           <div className="flex min-w-0 items-center gap-3">
             <span
               className={`jn-pin-ping relative grid size-10 shrink-0 place-items-center rounded-xl text-[#0e1636] ${
@@ -135,12 +155,10 @@ export function SafetyCard() {
               <MapPin className="size-5" aria-hidden />
             </span>
             <div className="min-w-0">
-              <strong className="block truncate text-xs font-extrabold sm:text-sm">
+              <strong className="block truncate text-xs font-extrabold text-slate-900 sm:text-sm">
                 Titik Terakhir: {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
               </strong>
-              <small className="block truncate text-[11px] text-sky-200/80">
-                {coords.label}
-              </small>
+              <small className="block truncate text-xs text-slate-500">{coords.label}</small>
             </div>
           </div>
 
@@ -148,28 +166,26 @@ export function SafetyCard() {
             href={`https://www.google.com/maps?q=${coords.lat},${coords.lng}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/25 bg-white/12 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/22"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-800 transition hover:bg-navy-50"
           >
-            <span>Buka Google Maps</span>
+            <span>Google Maps</span>
             <ExternalLink className="size-3.5" aria-hidden />
           </a>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
-              overdueAlert
-                ? "bg-amber-500/20 text-amber-200"
-                : "bg-emerald-500/18 text-emerald-200"
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+              overdueAlert ? "bg-warn-50 text-amber-900" : "bg-safe-50 text-safe-700"
             }`}
           >
             {overdueAlert ? (
-              <AlertTriangle className="size-3.5 text-amber-300" aria-hidden />
+              <AlertTriangle className="size-3.5 text-amber-700" aria-hidden />
             ) : (
-              <span className="size-2 rounded-full bg-emerald-400" aria-hidden />
+              <span className="size-2 rounded-full bg-safe-700 animate-pulse" aria-hidden />
             )}
             {overdueAlert
-              ? "Internet terputus · Alarm titik terakhir dikirim ke Posko"
+              ? "Internet terputus · Alarm titik terakhir dikirim"
               : "Siaga · Titik terakhir aman tersimpan"}
           </span>
 
@@ -177,13 +193,13 @@ export function SafetyCard() {
             type="button"
             onClick={handleTestGps}
             disabled={locating}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-white/20 disabled:opacity-60"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
           >
-            <LocateFixed className="size-3.5" aria-hidden />
+            <LocateFixed className="size-3.5 text-navy-700" aria-hidden />
             {locating ? "Mencari lokasi..." : "Cek GPS Perangkat Ini"}
           </button>
         </div>
       </div>
-    </section>
+    </article>
   );
 }

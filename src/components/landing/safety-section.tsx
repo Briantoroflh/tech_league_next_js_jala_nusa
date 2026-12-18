@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { AlertTriangle, Check, CheckCircle2, Copy, Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Check, CheckCircle2, Copy, Pause, Play, Send } from "lucide-react";
 import { SafetyCard } from "./safety-card";
 
 type MessageTab = "depart" | "return" | "overdue";
+const TAB_ORDER: MessageTab[] = ["depart", "overdue", "return"];
 
 const TELEGRAM_SAMPLES: Record<
   MessageTab,
@@ -17,7 +18,7 @@ const TELEGRAM_SAMPLES: Record<
   }
 > = {
   depart: {
-    label: "Saat Berangkat",
+    label: "Berangkat",
     badge: "Jadwal Berangkat",
     badgeClass: "bg-safe-50 text-safe-700",
     time: "04:30 WIB",
@@ -57,9 +58,25 @@ const WA_FAMILY_TEXT =
 
 export function SafetySection() {
   const [tab, setTab] = useState<MessageTab>("overdue");
+  const [autoDemo, setAutoDemo] = useState(() =>
+    typeof window !== "undefined"
+      ? !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : true,
+  );
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
   const timerRef = useRef<number | null>(null);
   const active = TELEGRAM_SAMPLES[tab];
+
+  useEffect(() => {
+    if (!autoDemo) return;
+    const id = window.setInterval(() => {
+      setTab((prev) => {
+        const nextIdx = (TAB_ORDER.indexOf(prev) + 1) % TAB_ORDER.length;
+        return TAB_ORDER[nextIdx];
+      });
+    }, 4200);
+    return () => window.clearInterval(id);
+  }, [autoDemo]);
 
   const handleCopyWa = async () => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
@@ -73,40 +90,72 @@ export function SafetySection() {
   };
 
   return (
-    <section id="keselamatan" aria-labelledby="safety-section-title" className="scroll-mt-24">
-      <div className="mb-5">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
-          Keselamatan &amp; Kabar Keluarga
-        </p>
-        <h2
-          id="safety-section-title"
-          className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"
+    <section
+      id="keselamatan"
+      aria-labelledby="safety-section-title"
+      className="jn-scroll-reveal scroll-mt-24"
+    >
+      <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
+            Keselamatan &amp; Kabar Keluarga
+          </p>
+          <h2
+            id="safety-section-title"
+            className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"
+          >
+            Terpantau Grup Telegram Posko &amp; WhatsApp Keluarga
+          </h2>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setAutoDemo((v) => !v)}
+          aria-label={autoDemo ? "Jeda simulasi keselamatan otomatis" : "Putar simulasi keselamatan otomatis"}
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 sm:self-auto"
         >
-          Terpantau Grup Telegram Posko, Gratis Salin Info ke WhatsApp Keluarga
-        </h2>
+          {autoDemo ? (
+            <>
+              <Pause className="size-3.5" aria-hidden />
+              <span>Jeda Simulasi</span>
+            </>
+          ) : (
+            <>
+              <Play className="size-3.5" aria-hidden />
+              <span>Putar Simulasi</span>
+            </>
+          )}
+        </button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
-        <SafetyCard />
+      <div className="grid gap-5 lg:grid-cols-2">
+        {/* Peta Radar tersinkron otomatis dengan status tab Telegram */}
+        <SafetyCard
+          forcedOverdue={tab === "overdue"}
+          onToggleOverdue={() => {
+            setAutoDemo(false);
+            setTab((prev) => (prev === "overdue" ? "depart" : "overdue"));
+          }}
+        />
 
         {/* Pratinjau Bot Telegram + Tombol Salin WA Keluarga */}
-        <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6">
+        <article className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span className="grid size-9 place-items-center rounded-xl bg-sky-50 text-sky-600">
+                <span className="grid size-10 place-items-center rounded-xl bg-sky-50 text-sky-700">
                   <Send className="size-4" aria-hidden />
                 </span>
                 <div>
-                  <p className="text-sm font-extrabold text-slate-900">1 Grup Telegram Posko</p>
+                  <h3 className="text-base font-extrabold text-slate-900">1 Grup Telegram Posko</h3>
                   <p className="text-xs text-slate-500">
-                    Contoh laporan otomatis yang diterima petugas dermaga:
+                    Pesan masuk otomatis sesuai posisi kapal di peta kiri
                   </p>
                 </div>
               </div>
 
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${active.badgeClass}`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${active.badgeClass}`}
               >
                 <Send className="size-3" aria-hidden />
                 {active.badge}
@@ -116,9 +165,9 @@ export function SafetySection() {
             <div
               role="tablist"
               aria-label="Pilih contoh pesan Telegram"
-              className="mt-4 flex gap-1.5 rounded-2xl bg-slate-100 p-1"
+              className="mt-4 flex gap-1 rounded-2xl bg-slate-100 p-1"
             >
-              {(["depart", "return", "overdue"] as MessageTab[]).map((key) => {
+              {(["depart", "overdue", "return"] as MessageTab[]).map((key) => {
                 const selected = tab === key;
                 return (
                   <button
@@ -126,8 +175,11 @@ export function SafetySection() {
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    onClick={() => setTab(key)}
-                    className={`relative flex-1 rounded-xl px-2.5 py-2 text-xs font-bold transition ${
+                    onClick={() => {
+                      setAutoDemo(false);
+                      setTab(key);
+                    }}
+                    className={`relative flex-1 overflow-hidden rounded-xl px-2.5 py-2 text-xs font-bold transition ${
                       selected
                         ? "bg-white text-slate-900 shadow-xs"
                         : "text-slate-600 hover:text-slate-900"
@@ -136,7 +188,10 @@ export function SafetySection() {
                     {TELEGRAM_SAMPLES[key].label}
                     {selected && (
                       <span
-                        className="pointer-events-none absolute inset-x-4 bottom-0 border-b-2 border-navy-700"
+                        className="pointer-events-none absolute inset-x-3 bottom-0 h-[3px] origin-left bg-navy-700"
+                        style={{
+                          animation: autoDemo ? "jn-progress-fill 4.2s linear both" : "none",
+                        }}
                         aria-hidden="true"
                       />
                     )}
@@ -145,9 +200,11 @@ export function SafetySection() {
               })}
             </div>
 
+            {/* Pesan Telegram dengan animasi masuk saat berganti */}
             <div
+              key={tab}
               role="tabpanel"
-              className={`mt-4 rounded-2xl border p-4 ${
+              className={`jn-anim-enter mt-4 rounded-2xl border p-4 ${
                 tab === "overdue"
                   ? "border-rose-200/80 bg-rose-50/45"
                   : "border-slate-200/80 bg-[#f6f9fe]"
@@ -160,7 +217,7 @@ export function SafetySection() {
                   }`}
                 >
                   {tab === "overdue" ? (
-                    <AlertTriangle className="size-3.5 text-danger-500" aria-hidden />
+                    <AlertTriangle className="size-3.5 text-danger-500 animate-pulse" aria-hidden />
                   ) : (
                     <CheckCircle2 className="size-3.5 text-safe-700" aria-hidden />
                   )}
@@ -168,7 +225,7 @@ export function SafetySection() {
                 </span>
                 <span className="font-semibold tabular-nums">{active.time}</span>
               </div>
-              <div className="space-y-1.5 text-[13px] leading-relaxed text-slate-700">
+              <div className="space-y-1.5 text-sm leading-relaxed text-slate-700">
                 {active.lines.map((line, idx) => (
                   <p key={idx} className={idx === 0 ? "font-extrabold text-slate-900" : ""}>
                     {line}
@@ -178,7 +235,10 @@ export function SafetySection() {
             </div>
           </div>
 
-          <div className="mt-4">
+          <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+            <p className="text-xs font-medium text-slate-500">
+              Keluarga di rumah juga bisa langsung dikabari lewat WhatsApp tanpa mengetik ulang:
+            </p>
             <button
               type="button"
               onClick={handleCopyWa}
@@ -204,7 +264,7 @@ export function SafetySection() {
               {copyState === "copied" ? "Teks pesan keberangkatan berhasil disalin." : ""}
             </p>
           </div>
-        </div>
+        </article>
       </div>
     </section>
   );

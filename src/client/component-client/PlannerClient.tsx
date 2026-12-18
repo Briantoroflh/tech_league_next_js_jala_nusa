@@ -52,20 +52,20 @@ export default function PlannerClient() {
           title="Perencana Melaut"
           subtitle="Rencanakan perjalanan yang aman dan menguntungkan"
         />
-        <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:ml-auto sm:w-auto sm:justify-end sm:gap-2.5">
-          <span className="inline-flex h-8 items-center gap-2 rounded-full border border-emerald-200/20 bg-emerald-950/60 px-3 text-[11px] font-semibold text-emerald-100 backdrop-blur-xs sm:text-xs">
+        <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:ml-auto sm:w-auto sm:justify-end">
+          <span className="inline-flex h-8 items-center gap-2 rounded-full border border-emerald-200/20 bg-emerald-950/55 px-3 text-xs font-semibold text-emerald-100">
             <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
-            Marine API Terhubung
+            Cuaca Laut Aktif
           </span>
-          <span className="inline-flex h-8 items-center gap-2 rounded-full border border-white/15 bg-navy-950/45 px-3 text-[11px] font-semibold text-blue-50 backdrop-blur-xs sm:text-xs">
+          <span className="inline-flex h-8 items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 text-xs font-semibold text-blue-50">
             <Send size={13} className="shrink-0 text-sky-200" />
-            Pasar TPI Tersinkron
+            Harga TPI Terbaru
           </span>
         </div>
       </Header>
-      <main className="mx-auto w-full max-w-400 space-y-3 p-3">
-        <div className="grid gap-3 xl:grid-cols-[minmax(300px,1.25fr)_minmax(385px,1.7fr)_minmax(245px,1fr)]">
-          <div className="space-y-3">
+      <main className="mx-auto w-full max-w-400 space-y-5 p-4 sm:p-6">
+        <div className="grid gap-5 xl:grid-cols-[minmax(300px,1.15fr)_minmax(385px,1.6fr)_minmax(265px,1fr)]">
+          <div className="space-y-5">
             <CapitalPanel form={form} onChange={setForm} onAsk={askAI} loading={loading} />
             <ZoneRecommendations zones={ZONES} selected={selected} onSelect={setSelected} done={analysed} />
           </div>
@@ -89,13 +89,13 @@ export default function PlannerClient() {
           approved={approved}
           approveTime="04:15"
           steps={[
-            { title: "Auto-Sync Pasar", time: "04:12", source: "AI Tool" },
-            { title: "Cek Cuaca Open-Meteo", time: "04:13", source: "Marine API" },
-            { title: "Hitung Untung Bersih", time: "04:14", source: "AI Engine" },
+            { title: "Cek Harga Ikan TPI", time: "04:12", source: "TPI" },
+            { title: "Cek Ombak Laut", time: "04:13", source: "Open-Meteo" },
+            { title: "Hitung Untung Bersih", time: "04:14", source: "Sistem" },
           ]}
         />
 
-        <TideForecastCard compact externalHour={departureHour} />
+        <TideForecastCard externalHour={departureHour} />
       </main>
     </div>
   );

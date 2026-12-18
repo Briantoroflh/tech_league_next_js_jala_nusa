@@ -80,7 +80,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Bottom menu navigasi mobile"
-      className="fixed inset-x-0 bottom-0 z-40 w-full border-t border-navy-100 bg-white/95 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(14,22,54,0.08)] backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 w-full border-t border-slate-200/90 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(14,22,54,0.08)] backdrop-blur-xl lg:hidden"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5 gap-1">
         {mobileItems.map(({ href, shortLabel, Icon }) => {
@@ -93,23 +93,21 @@ export function MobileBottomNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition ${
+                className={`relative flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-bold transition ${
                   active
-                    ? "bg-navy-50 text-navy-800"
-                    : "text-muted hover:bg-slate-50 hover:text-ink"
+                    ? "bg-navy-50 text-navy-900"
+                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                 }`}
               >
-                <span
-                  className={`grid size-6.5 place-items-center rounded-lg transition ${
-                    active ? "bg-navy-700 text-white shadow-xs" : "text-muted"
+                <Icon
+                  className={`h-4.5 w-4.5 transition-colors ${
+                    active ? "text-[#ff6d00]" : "text-slate-500"
                   }`}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
+                />
                 <span className="truncate">{shortLabel}</span>
                 {active && (
                   <span
-                    className="absolute top-1 right-2 h-1.5 w-1.5 rounded-full bg-[#ff6d00]"
+                    className="pointer-events-none absolute inset-x-3 bottom-0.5 border-b-2 border-navy-700"
                     aria-hidden="true"
                   />
                 )}
@@ -130,7 +128,7 @@ export default function Sidebar() {
       className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col overflow-hidden text-white lg:flex"
       style={{
         background:
-          "linear-gradient(180deg, #1f3c8f 0%, #162e72 48%, #0e1d4a 100%)",
+          "linear-gradient(180deg, #1a3275 0%, #13245a 48%, #0b1636 100%)",
       }}
     >
       {/* brand */}
@@ -206,12 +204,12 @@ export default function Sidebar() {
         <Waves />
       </div>
 
-      {/* status koneksi */}
+      {/* status koneksi sederhana */}
       <div className="px-3 pb-3">
-        <ul className="space-y-2 rounded-2xl border border-white/12 bg-white/6 px-3 py-2.5 text-[11px] font-semibold backdrop-blur-xs">
-          {["Marine API Connected", "Telegram Posko Ready"].map((t) => (
+        <ul className="space-y-1.5 rounded-2xl border border-white/12 bg-white/6 px-3 py-2.5 text-[11px] font-semibold backdrop-blur-xs">
+          {["Cuaca Laut Terhubung", "Posko Telegram Siap"].map((t) => (
             <li key={t} className="flex items-center gap-2.5">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#34d27b] shadow-[0_0_8px_rgba(52,210,123,0.75)]" />
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#34d27b] shadow-[0_0_8px_rgba(52,210,123,0.75)]" />
               <span className="truncate">{t}</span>
             </li>
           ))}

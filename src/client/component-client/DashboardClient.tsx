@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { useChecklist } from "@/client/component-client/ChecklistProvider";
-import ActiveVoyagePreview from "@/client/component-ui/dashboard/ActiveVoyagePreview";
-import AssistantCard from "@/client/component-ui/dashboard/AssistantCard";
 import DashboardStats, {
   type ZoneSummaryItem,
 } from "@/client/component-ui/dashboard/DashboardStats";
-import NotificationsPanel from "@/client/component-ui/dashboard/NotificationsPanel";
+import FishermanQuickPanel from "@/client/component-ui/dashboard/FishermanQuickPanel";
 import WeatherMapCard from "@/client/component-ui/dashboard/WeatherMapCard";
 import { TideForecastCard } from "@/components/tide/tide-forecast-card";
 import {
@@ -15,14 +14,61 @@ import {
   evaluateZone,
   type DemoZone,
 } from "@/lib/demo-data";
+import {
+  analyzeTideHour,
+  fetchPelabuhanratuTide,
+  formatMeter,
+  getFallbackTideDays,
+  type TideForecastDataset,
+} from "@/lib/tide-data";
+
+function getJakartaHour(): number {
+  const h = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      hour12: false,
+    }).format(new Date()),
+  );
+  return Number.isNaN(h) ? 5 : Math.max(0, Math.min(23, h));
+}
 
 export default function DashboardClient() {
   const { checkedItems } = useChecklist();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [stormMode, setStormMode] = useState(false);
   const [activeZoneId, setActiveZoneId] = useState<DemoZone["id"]>("B");
   const [tripCheckedIn, setTripCheckedIn] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechMessage, setSpeechMessage] = useState<string | null>(null);
+  const [currentHour, setCurrentHour] = useState<number>(5);
+  const [tideDataset, setTideDataset] = useState<TideForecastDataset>(() => ({
+    days: getFallbackTideDays(),
+    source: "fallback",
+    checkedAtWib: "Contoh pola",
+  }));
+
+  useEffect(() => {
+    let mounted = true;
+    const raf = requestAnimationFrame(() => {
+      if (mounted) setCurrentHour(getJakartaHour());
+    });
+    fetchPelabuhanratuTide().then((next) => {
+      if (mounted) setTideDataset(next);
+    });
+    return () => {
+      mounted = false;
+      cancelAnimationFrame(raf);
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const tideAnalysis = useMemo(
+    () => analyzeTideHour(tideDataset.days[0], currentHour),
+    [tideDataset.days, currentHour],
+  );
 
   const evaluations: ZoneSummaryItem[] = useMemo(
     () =>
@@ -39,14 +85,6 @@ export default function DashboardClient() {
       .sort((a, b) => b.result.netProfit - a.result.netProfit);
     return safeSorted[0] ?? evaluations[0];
   }, [evaluations]);
-
-  useEffect(() => {
-    return () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
-  }, []);
 
   const stopSpeech = () => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -79,7 +117,7 @@ export default function DashboardClient() {
 
     utterance.onstart = () => {
       setIsSpeaking(true);
-      setSpeechMessage("Sedang membacakan info laut dengan suara Indonesia…");
+      setSpeechMessage("Sedang membacakan info laut…");
     };
     utterance.onend = () => {
       setIsSpeaking(false);
@@ -126,8 +164,12 @@ export default function DashboardClient() {
     });
   };
 
+  const openTideDialog = () => dialogRef.current?.showModal();
+  const estuaryOk = tideAnalysis.estuaryStatus === "aman";
+
   return (
-    <main className="mx-auto w-full max-w-360 space-y-4 p-3.5 sm:space-y-5 sm:p-5">
+    <main className="mx-auto w-full max-w-360 space-y-5 p-4 sm:p-6">
+      {/* KARTU 1: KEPUTUSAN MELAUT HARI INI */}
       <DashboardStats
         stormMode={stormMode}
         onToggleStorm={handleToggleStorm}
@@ -137,33 +179,55 @@ export default function DashboardClient() {
         speechMessage={speechMessage}
         tripCheckedIn={tripCheckedIn}
         onToggleCheckIn={() => setTripCheckedIn((prev) => !prev)}
+        estuaryDepthText={formatMeter(tideAnalysis.current.depthM)}
+        estuaryOk={estuaryOk}
+        onOpenTide={openTideDialog}
       />
 
-      <section className="grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,1fr)]">
+      {/* KARTU 2 & 3: PETA ZONA (KIRI) + 1 KARTU PENDAMPING CEPAT (KANAN) */}
+      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,1fr)] xl:items-stretch">
         <WeatherMapCard
           evaluations={evaluations}
           activeZoneId={activeZoneId}
           onSelectZone={setActiveZoneId}
           stormMode={stormMode}
-          onToggleStorm={handleToggleStorm}
         />
-        <AssistantCard
+
+        <FishermanQuickPanel
           evaluations={evaluations}
           activeZoneId={activeZoneId}
           stormMode={stormMode}
+          tripCheckedIn={tripCheckedIn}
+          tideTimeLabel={tideAnalysis.current.timeLabel}
+          tideDepthM={tideAnalysis.current.depthM}
+          tideTrend={tideAnalysis.trend}
+          tideMessage={tideAnalysis.estuaryMessage}
+          onOpenTide={openTideDialog}
           onSpeakText={speakText}
         />
       </section>
 
-      <section className="grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <ActiveVoyagePreview tripCheckedIn={tripCheckedIn} />
-        <NotificationsPanel
-          stormMode={stormMode}
-          tripCheckedIn={tripCheckedIn}
-        />
-      </section>
-
-      <TideForecastCard compact />
+      {/* Dialog Native: Grafik Pasang Surut 24 Jam */}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="tide-dialog-title"
+        className="m-auto w-[min(94vw,64rem)] rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl backdrop:bg-navy-950/60 backdrop:backdrop-blur-xs sm:p-7"
+      >
+        <div className="mb-3 flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <h2 id="tide-dialog-title" className="text-lg font-extrabold text-slate-900">
+            Grafik Pasang Surut Muara 24 Jam
+          </h2>
+          <button
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            aria-label="Tutup grafik pasang surut"
+            className="grid size-10 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100"
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+        <TideForecastCard embedded />
+      </dialog>
     </main>
   );
 }

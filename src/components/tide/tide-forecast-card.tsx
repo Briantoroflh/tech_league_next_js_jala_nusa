@@ -8,7 +8,6 @@ import {
   Clock3,
   Loader2,
   RefreshCw,
-  Waves,
 } from "lucide-react";
 import { TideHarborCanvas } from "@/components/tide/tide-harbor-canvas";
 import {
@@ -23,11 +22,13 @@ import {
 interface TideForecastCardProps {
   compact?: boolean;
   externalHour?: number;
+  embedded?: boolean;
 }
 
 export function TideForecastCard({
   compact = false,
   externalHour,
+  embedded = false,
 }: TideForecastCardProps) {
   const gradId = useId();
   const [dataset, setDataset] = useState<TideForecastDataset>(() => ({
@@ -89,11 +90,11 @@ export function TideForecastCard({
   const waveSimulated = waveOverrideM !== null;
 
   // Hitung koordinat grafik SVG 24 jam
-  const chartW = 680;
-  const chartH = compact ? 150 : 185;
+  const chartW = 640;
+  const chartH = compact ? 150 : 196;
   const padL = 36;
   const padR = 14;
-  const padT = 18;
+  const padT = 22;
   const padB = 26;
   const plotW = chartW - padL - padR;
   const plotH = chartH - padT - padB;
@@ -107,7 +108,9 @@ export function TideForecastCard({
     return padT + plotH - ratio * plotH;
   };
 
-  const linePoints = hours.map((pt) => `${xFor(pt.hour).toFixed(1)},${yFor(pt.depthM).toFixed(1)}`).join(" ");
+  const linePoints = hours
+    .map((pt) => `${xFor(pt.hour).toFixed(1)},${yFor(pt.depthM).toFixed(1)}`)
+    .join(" ");
   const areaPoints = `${xFor(0).toFixed(1)},${(padT + plotH).toFixed(1)} ${linePoints} ${xFor(23).toFixed(1)},${(padT + plotH).toFixed(1)}`;
   const selX = xFor(analysis.current.hour);
   const selY = yFor(analysis.current.depthM);
@@ -116,7 +119,7 @@ export function TideForecastCard({
     analysis.estuaryStatus === "aman"
       ? "bg-safe-50 text-safe-700 border-emerald-200/80"
       : analysis.estuaryStatus === "hati-hati"
-        ? "bg-warn-50 text-amber-800 border-amber-200"
+        ? "bg-warn-50 text-amber-900 border-amber-200"
         : "bg-danger-50 text-danger-500 border-rose-200";
 
   const selectCurrentJakartaHour = () => {
@@ -131,56 +134,54 @@ export function TideForecastCard({
     setSelectedHour(Number.isNaN(h) ? 12 : Math.max(0, Math.min(23, h)));
   };
 
-  return (
-    <section
-      aria-labelledby="tide-title"
-      className={`rounded-3xl border border-slate-200/90 bg-white shadow-sm shadow-slate-900/5 ${
+  const outerClass = embedded
+    ? ""
+    : `rounded-3xl border border-slate-200/90 bg-white shadow-sm shadow-slate-900/5 ${
         compact ? "p-5 sm:p-6" : "p-5 sm:p-7"
-      }`}
-    >
-      {/* Header Pasang Surut */}
+      }`;
+
+  return (
+    <section aria-labelledby={embedded ? undefined : "tide-title"} className={outerClass}>
+      {/* Header Pasang Surut Ringkas */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-sky-800">
-              <Waves className="size-3.5" aria-hidden />
-              Pasang Surut Air Laut · Teluk Pelabuhanratu
-            </span>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold ${
-                dataset.source === "open-meteo"
-                  ? "bg-safe-50 text-safe-700"
-                  : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              <span
-                className={`size-1.5 rounded-full ${
-                  dataset.source === "open-meteo" ? "bg-safe-700" : "bg-slate-400"
-                }`}
-                aria-hidden
-              />
-              {dataset.source === "open-meteo"
-                ? `Data Live Open-Meteo (${dataset.checkedAtWib})`
-                : "Pola Contoh Pelabuhanratu"}
-            </span>
-          </div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
+            Pasang Surut Muara
+          </p>
 
-          <h2
-            id="tide-title"
-            className={`mt-2 font-extrabold tracking-tight text-slate-900 ${
-              compact ? "text-lg sm:text-xl" : "text-xl sm:text-2xl"
-            }`}
-          >
-            Cek Jam Air Pasang &amp; Surut Muara
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-            Geser atau klik grafik untuk mengecek kedalaman air di muara supaya perahu tidak kandas
-            saat berangkat dan bersandar.
+          {!embedded && (
+            <h2
+              id="tide-title"
+              className="mt-0.5 text-lg font-extrabold text-slate-900 sm:text-xl"
+            >
+              Cek Jam Air Pasang &amp; Surut Muara
+            </h2>
+          )}
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+            Geser jam untuk memastikan kedalaman alur muara aman agar perahu tidak kandas.
           </p>
         </div>
 
-        {/* Pilih Hari + Refresh Live */}
+        {/* Status Live + Pilih Hari + Refresh Live */}
         <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+              dataset.source === "open-meteo"
+                ? "bg-safe-50 text-safe-700"
+                : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            <span
+              className={`size-1.5 rounded-full ${
+                dataset.source === "open-meteo" ? "bg-safe-700" : "bg-slate-400"
+              }`}
+              aria-hidden
+            />
+            {dataset.source === "open-meteo"
+              ? `Live Open-Meteo (${dataset.checkedAtWib})`
+              : "Pola Contoh"}
+          </span>
+
           <div
             role="tablist"
             aria-label="Pilih hari prakiraan pasang surut"
@@ -195,13 +196,19 @@ export function TideForecastCard({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setDayIdx(idx as 0 | 1)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  className={`relative rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                     active
                       ? "bg-white text-navy-900 shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   {label}
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-2.5 bottom-0.5 border-b-2 border-navy-700"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -211,7 +218,8 @@ export function TideForecastCard({
             type="button"
             onClick={loadLiveTide}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-3 py-1.5 text-xs font-bold text-navy-800 transition hover:bg-navy-100 disabled:opacity-60"
+            aria-label="Perbarui data pasang surut"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
           >
             {loading ? (
               <Loader2 className="size-3.5 animate-spin" aria-hidden />
@@ -223,337 +231,293 @@ export function TideForecastCard({
         </div>
       </div>
 
-      {/* Ringkasan Kondisi Jam Terpilih */}
-      {compact ? (
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <div className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${statusTone}`}>
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold">
-              <Anchor className="size-3.5 shrink-0" aria-hidden />
-              <span>{analysis.estuaryMessage}</span>
-            </span>
-          </div>
+      {/* Layout 2 Kolom di Desktop (Visual Muara di Kiri + Kurva & Slider di Kanan) */}
+      <div
+        className={`mt-4 grid gap-4 ${
+          compact ? "grid-cols-1" : "lg:grid-cols-[1.05fr_0.95fr] lg:items-stretch"
+        }`}
+      >
+        {/* KIRI: Visual Kapal & Ringkasan Kondisi Muara */}
+        <div className="flex flex-col justify-between gap-3">
+          <TideHarborCanvas
+            hour={analysis.current.hour}
+            depthM={analysis.current.depthM}
+            waveM={effectiveWaveM}
+            trend={analysis.trend}
+            estuaryStatus={analysis.estuaryStatus}
+            compact={compact}
+            waveSimulated={waveSimulated}
+          />
 
-          <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200/80 bg-slate-50/75 px-3 py-2 text-xs">
-            <div>
-              <span className="block text-[10px] font-semibold text-slate-500">Pasang Tertinggi</span>
-              <strong className="text-xs font-extrabold text-navy-800">
-                {analysis.highest.timeLabel} ({formatMeter(analysis.highest.depthM)})
-              </strong>
+          {/* Ringkasan 2 Kartu Simetris */}
+          <div className="grid gap-2.5 sm:grid-cols-[1.15fr_0.85fr]">
+            <div className={`rounded-2xl border px-4 py-3 ${statusTone}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+                  <Clock3 className="size-3.5" aria-hidden />
+                  Pukul {analysis.current.timeLabel} WIB ·{" "}
+                  <strong>{formatMeter(analysis.current.depthM)}</strong>
+                </span>
+                <span className="inline-flex items-center gap-0.5 text-[11px] font-bold">
+                  {analysis.trend.includes("Naik") || analysis.trend.includes("Puncak") ? (
+                    <ArrowUpRight className="size-3.5" aria-hidden />
+                  ) : (
+                    <ArrowDownRight className="size-3.5" aria-hidden />
+                  )}
+                  {analysis.trend}
+                </span>
+              </div>
+              <p className="mt-1 flex items-start gap-1.5 text-xs font-semibold leading-snug">
+                <Anchor className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                <span>{analysis.estuaryMessage}</span>
+              </p>
             </div>
-            <div className="border-l border-slate-200 pl-2.5">
-              <span className="block text-[10px] font-semibold text-slate-500">Surut Terendah</span>
-              <strong className="text-xs font-extrabold text-amber-700">
-                {analysis.lowest.timeLabel} ({formatMeter(analysis.lowest.depthM)})
-              </strong>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/75 px-4 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
-                <Clock3 className="size-3.5 text-navy-700" aria-hidden />
-                Pukul {analysis.current.timeLabel} WIB
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-navy-50 px-2 py-0.5 text-[10.5px] font-bold text-navy-700">
-                {analysis.trend.includes("Naik") || analysis.trend.includes("Puncak") ? (
-                  <ArrowUpRight className="size-3" aria-hidden />
-                ) : (
-                  <ArrowDownRight className="size-3" aria-hidden />
-                )}
-                {analysis.trend}
-              </span>
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="text-2xl font-extrabold text-navy-900">
-                {formatMeter(analysis.current.depthM)}
-              </span>
-              <span
-                className={`text-[11px] font-semibold ${
-                  effectiveWaveM >= 1.6 ? "text-amber-700" : "text-slate-500"
-                }`}
-              >
-                (Ombak {effectiveWaveM.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m
-                {waveSimulated ? " · Simulasi" : ""})
-              </span>
-            </div>
-          </div>
 
-          <div className={`rounded-2xl border px-4 py-3 ${statusTone}`}>
-            <span className="flex items-center gap-1.5 text-xs font-bold">
-              <Anchor className="size-3.5" aria-hidden />
-              Kondisi Alur Muara
-            </span>
-            <p className="mt-1 text-xs font-semibold leading-snug sm:text-[13px]">
-              {analysis.estuaryMessage}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/75 px-3.5 py-3 text-xs">
-            <div>
-              <span className="block text-[10.5px] font-semibold text-slate-500">
-                Pasang Tertinggi
-              </span>
-              <strong className="mt-0.5 block text-sm font-extrabold text-navy-800">
-                {analysis.highest.timeLabel}
-              </strong>
-              <span className="text-[11px] font-semibold text-safe-700">
-                {formatMeter(analysis.highest.depthM)}
-              </span>
-            </div>
-            <div className="border-l border-slate-200 pl-3">
-              <span className="block text-[10.5px] font-semibold text-slate-500">
-                Surut Terendah
-              </span>
-              <strong className="mt-0.5 block text-sm font-extrabold text-slate-800">
-                {analysis.lowest.timeLabel}
-              </strong>
-              <span className="text-[11px] font-semibold text-amber-700">
-                {formatMeter(analysis.lowest.depthM)}
-              </span>
+            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3 text-xs">
+              <div>
+                <span className="block text-[11px] font-medium text-slate-500">
+                  Pasang Tertinggi
+                </span>
+                <strong className="mt-0.5 block text-sm font-extrabold text-navy-900">
+                  {analysis.highest.timeLabel}
+                </strong>
+                <span className="text-xs font-bold text-safe-700">
+                  {formatMeter(analysis.highest.depthM)}
+                </span>
+              </div>
+              <div className="border-l border-slate-200 pl-3">
+                <span className="block text-[11px] font-medium text-slate-500">
+                  Surut Terendah
+                </span>
+                <strong className="mt-0.5 block text-sm font-extrabold text-slate-800">
+                  {analysis.lowest.timeLabel}
+                </strong>
+                <span className="text-xs font-bold text-amber-700">
+                  {formatMeter(analysis.lowest.depthM)}
+                </span>
+              </div>
             </div>
           </div>
         </div>
-      )}
 
-      {/* Animasi Kapal & Tinggi Permukaan Air Muara Real-Time */}
-      <div className="mt-4">
-        <TideHarborCanvas
-          hour={analysis.current.hour}
-          depthM={analysis.current.depthM}
-          waveM={effectiveWaveM}
-          trend={analysis.trend}
-          estuaryStatus={analysis.estuaryStatus}
-          compact={compact}
-          waveSimulated={waveSimulated}
-        />
-      </div>
+        {/* KANAN: Kurva 24 Jam + Slider Jam + Kontrol Ombak Ringkas */}
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-[#f7faff] p-3.5 sm:p-4">
+          <div>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+              <span className="font-bold text-navy-900">
+                Kurva 24 Jam (klik titik jam)
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-safe-700">
+                <span className="h-0.5 w-3 border-t-2 border-dashed border-emerald-600" aria-hidden />
+                Aman &ge; {formatMeter(SAFE_ESTUARY_DEPTH_M)}
+              </span>
+            </div>
 
-      {/* Grafik Kurva Pasang Surut 24 Jam Interaktif */}
-      <div className="mt-3 rounded-2xl border border-slate-200/80 bg-[#f7faff] p-3 sm:p-4">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-          <span className="font-semibold text-navy-800">
-            Kurva Ketinggian Air 24 Jam (klik titik jam mana saja)
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3 border-t-2 border-dashed border-emerald-600" aria-hidden />
-            Batas aman muara ({formatMeter(SAFE_ESTUARY_DEPTH_M)})
-          </span>
-        </div>
+            <svg
+              viewBox={`0 0 ${chartW} ${chartH}`}
+              className="h-auto w-full overflow-visible"
+              role="img"
+              aria-label="Grafik pasang surut air laut 24 jam Teluk Pelabuhanratu"
+            >
+              <defs>
+                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.32" />
+                  <stop offset="100%" stopColor="#1f3c8f" stopOpacity="0.03" />
+                </linearGradient>
+              </defs>
 
-        <svg
-          viewBox={`0 0 ${chartW} ${chartH}`}
-          className="h-auto w-full overflow-visible"
-          role="img"
-          aria-label="Grafik pasang surut air laut 24 jam Teluk Pelabuhanratu"
-        >
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.34" />
-              <stop offset="100%" stopColor="#1f3c8f" stopOpacity="0.04" />
-            </linearGradient>
-          </defs>
+              {[0.5, 1.0, 1.5].map((mVal) => {
+                const y = yFor(mVal);
+                return (
+                  <g key={mVal}>
+                    <line
+                      x1={padL}
+                      y1={y}
+                      x2={chartW - padR}
+                      y2={y}
+                      stroke={mVal === SAFE_ESTUARY_DEPTH_M ? "#059669" : "#dbe3f0"}
+                      strokeWidth={mVal === SAFE_ESTUARY_DEPTH_M ? 1.5 : 1}
+                      strokeDasharray={mVal === SAFE_ESTUARY_DEPTH_M ? "5 5" : undefined}
+                    />
+                    <text
+                      x={padL - 6}
+                      y={y + 3.5}
+                      textAnchor="end"
+                      fontSize="11"
+                      fontWeight={mVal === SAFE_ESTUARY_DEPTH_M ? "700" : "500"}
+                      fill={mVal === SAFE_ESTUARY_DEPTH_M ? "#047857" : "#64748b"}
+                    >
+                      {mVal.toFixed(1)}m
+                    </text>
+                  </g>
+                );
+              })}
 
-          {/* Garis referensi vertikal & label meter */}
-          {[0.5, 1.0, 1.5].map((mVal) => {
-            const y = yFor(mVal);
-            return (
-              <g key={mVal}>
-                <line
-                  x1={padL}
-                  y1={y}
-                  x2={chartW - padR}
-                  y2={y}
-                  stroke={mVal === SAFE_ESTUARY_DEPTH_M ? "#059669" : "#dbe3f0"}
-                  strokeWidth={mVal === SAFE_ESTUARY_DEPTH_M ? 1.5 : 1}
-                  strokeDasharray={mVal === SAFE_ESTUARY_DEPTH_M ? "5 5" : undefined}
-                />
+              <polygon points={areaPoints} fill={`url(#${gradId})`} />
+              <polyline
+                fill="none"
+                stroke="#1f3c8f"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={linePoints}
+              />
+
+              <line
+                x1={selX}
+                y1={padT}
+                x2={selX}
+                y2={padT + plotH}
+                stroke="#ff6d00"
+                strokeWidth="1.6"
+                strokeDasharray="3 3"
+              />
+
+              {[0, 3, 6, 9, 12, 15, 18, 21].map((h) => (
                 <text
-                  x={padL - 6}
-                  y={y + 3.5}
-                  textAnchor="end"
-                  fontSize="10"
-                  fontWeight={mVal === SAFE_ESTUARY_DEPTH_M ? "700" : "500"}
-                  fill={mVal === SAFE_ESTUARY_DEPTH_M ? "#047857" : "#64748b"}
+                  key={h}
+                  x={xFor(h)}
+                  y={chartH - 5}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontWeight={h === selectedHour ? "800" : "600"}
+                  fill={h === selectedHour ? "#ff6d00" : "#64748b"}
                 >
-                  {mVal.toFixed(1)}m
+                  {String(h).padStart(2, "0")}:00
+                </text>
+              ))}
+
+              {hours.map((pt) => {
+                const x = xFor(pt.hour);
+                const y = yFor(pt.depthM);
+                const active = pt.hour === selectedHour;
+                return (
+                  <g
+                    key={pt.hour}
+                    onClick={() => setSelectedHour(pt.hour)}
+                    className="cursor-pointer"
+                  >
+                    <circle cx={x} cy={y} r={12} fill="transparent" />
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={active ? 6 : 3}
+                      fill={
+                        active
+                          ? "#ff6d00"
+                          : pt.depthM >= SAFE_ESTUARY_DEPTH_M
+                            ? "#1f3c8f"
+                            : "#0284c7"
+                      }
+                      stroke="#ffffff"
+                      strokeWidth={active ? 2.2 : 1.2}
+                    />
+                  </g>
+                );
+              })}
+
+              <g
+                transform={`translate(${Math.max(padL + 42, Math.min(chartW - padR - 42, selX))}, ${Math.max(15, selY - 17)})`}
+              >
+                <rect x="-40" y="-12" width="80" height="19" rx="9.5" fill="#0e1636" />
+                <text
+                  x="0"
+                  y="1"
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontWeight="700"
+                  fill="#ffffff"
+                >
+                  {analysis.current.timeLabel} · {formatMeter(analysis.current.depthM)}
                 </text>
               </g>
-            );
-          })}
-
-          {/* Area & Kurva Pasang Surut */}
-          <polygon points={areaPoints} fill={`url(#${gradId})`} />
-          <polyline
-            fill="none"
-            stroke="#1f3c8f"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            points={linePoints}
-          />
-
-          {/* Garis penunjuk jam aktif */}
-          <line
-            x1={selX}
-            y1={padT}
-            x2={selX}
-            y2={padT + plotH}
-            stroke="#ff6d00"
-            strokeWidth="1.6"
-            strokeDasharray="3 3"
-          />
-
-          {/* Label jam sumbu X setiap 3 jam */}
-          {[0, 3, 6, 9, 12, 15, 18, 21].map((h) => (
-            <text
-              key={h}
-              x={xFor(h)}
-              y={chartH - 5}
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight={h === selectedHour ? "800" : "600"}
-              fill={h === selectedHour ? "#ff6d00" : "#64748b"}
-            >
-              {String(h).padStart(2, "0")}:00
-            </text>
-          ))}
-
-          {/* Titik jam interaktif */}
-          {hours.map((pt) => {
-            const x = xFor(pt.hour);
-            const y = yFor(pt.depthM);
-            const active = pt.hour === selectedHour;
-            return (
-              <g
-                key={pt.hour}
-                onClick={() => setSelectedHour(pt.hour)}
-                className="cursor-pointer"
-              >
-                <circle cx={x} cy={y} r={11} fill="transparent" />
-                <circle
-                  cx={x}
-                  cy={y}
-                  r={active ? 6 : 3}
-                  fill={active ? "#ff6d00" : pt.depthM >= SAFE_ESTUARY_DEPTH_M ? "#1f3c8f" : "#0284c7"}
-                  stroke="#ffffff"
-                  strokeWidth={active ? 2.2 : 1.2}
-                />
-              </g>
-            );
-          })}
-
-          {/* Pill tinggi air tepat di atas titik aktif */}
-          <g transform={`translate(${Math.max(padL + 40, Math.min(chartW - padR - 40, selX))}, ${Math.max(15, selY - 17)})`}>
-            <rect
-              x="-38"
-              y="-12"
-              width="76"
-              height="18"
-              rx="9"
-              fill="#0e1636"
-            />
-            <text
-              x="0"
-              y="0.5"
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="700"
-              fill="#ffffff"
-            >
-              {analysis.current.timeLabel} · {formatMeter(analysis.current.depthM)}
-            </text>
-          </g>
-        </svg>
-
-        {/* Slider & Pintasan Jam */}
-        <div className="mt-2 flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="flex flex-1 items-center gap-3">
-            <label htmlFor={`tide-slider-${gradId}`} className="shrink-0 text-xs font-bold text-slate-700">
-              Pilih Jam:
-            </label>
-            <input
-              id={`tide-slider-${gradId}`}
-              type="range"
-              min={0}
-              max={23}
-              step={1}
-              value={selectedHour}
-              aria-valuetext={`${analysis.current.timeLabel} WIB, tinggi air ${formatMeter(analysis.current.depthM)}`}
-              onChange={(e) => setSelectedHour(Number(e.target.value))}
-              className="jn-range flex-1"
-              style={{ "--slider-progress": `${(selectedHour / 23) * 100}%` } as CSSProperties}
-            />
+            </svg>
           </div>
 
-          <div className="inline-flex flex-wrap gap-0.5 rounded-xl bg-slate-100 p-1">
-            {[
-              { label: "05:00", hour: 5 },
-              { label: "12:00", hour: 12 },
-              { label: "Puncak", hour: analysis.highest.hour },
-            ].map((btn) => (
-              <button
-                key={btn.label}
-                type="button"
-                onClick={() => setSelectedHour(btn.hour)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                  selectedHour === btn.hour
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+          <div className="space-y-2.5 border-t border-slate-200/70 pt-3">
+            {/* Slider + Pintasan Jam */}
+            <div className="flex items-center gap-3">
+              <label
+                htmlFor={`tide-slider-${gradId}`}
+                className="shrink-0 text-xs font-bold text-slate-700"
               >
-                {btn.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={selectCurrentJakartaHour}
-              className="rounded-lg px-2.5 py-1 text-[11px] font-bold text-navy-700 transition hover:bg-white/70"
-            >
-              Sekarang
-            </button>
-          </div>
-        </div>
+                Jam:
+              </label>
+              <input
+                id={`tide-slider-${gradId}`}
+                type="range"
+                min={0}
+                max={23}
+                step={1}
+                value={selectedHour}
+                aria-valuetext={`${analysis.current.timeLabel} WIB, tinggi air ${formatMeter(analysis.current.depthM)}`}
+                onChange={(e) => setSelectedHour(Number(e.target.value))}
+                className="jn-range flex-1"
+                style={{ "--slider-progress": `${(selectedHour / 23) * 100}%` } as CSSProperties}
+              />
+            </div>
 
-        {/* Uji tinggi ombak pada animasi kapal */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
-          <span className="text-[11px] font-semibold text-slate-500">
-            Kondisi Ombak Animasi:
-          </span>
-          <div
-            className="inline-flex flex-wrap gap-0.5 rounded-xl bg-slate-100 p-1"
-            role="group"
-            aria-label="Pilih kondisi ombak di animasi"
-          >
-            {[
-              {
-                label: `Asli (${analysis.current.waveM.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m)`,
-                val: null,
-              },
-              { label: "Tenang", val: 0.4 },
-              { label: "Sedang", val: 1.0 },
-              { label: "Tinggi", val: 2.0 },
-            ].map((opt) => {
-              const active = waveOverrideM === opt.val;
-              return (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex flex-wrap gap-1 rounded-xl bg-white p-1 shadow-2xs ring-1 ring-slate-200/80">
+                {[
+                  { label: "05:00", hour: 5 },
+                  { label: "12:00", hour: 12 },
+                  { label: "Puncak", hour: analysis.highest.hour },
+                ].map((btn) => (
+                  <button
+                    key={btn.label}
+                    type="button"
+                    onClick={() => setSelectedHour(btn.hour)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                      selectedHour === btn.hour
+                        ? "bg-navy-800 text-white"
+                        : "text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
                 <button
-                  key={opt.val === null ? "live" : String(opt.val)}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => setWaveOverrideM(opt.val)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                    active
-                      ? opt.val !== null && opt.val >= 1.6
-                        ? "bg-amber-500 text-[#0e1636] shadow-xs"
-                        : "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  onClick={selectCurrentJakartaHour}
+                  className="rounded-lg px-2.5 py-1 text-xs font-bold text-navy-700 transition hover:bg-navy-50"
                 >
-                  {opt.label}
+                  Sekarang
                 </button>
-              );
-            })}
+              </div>
+
+              {/* Simulasi Ombak Ringkas */}
+              <div
+                className="inline-flex items-center gap-1 rounded-xl bg-white p-1 shadow-2xs ring-1 ring-slate-200/80"
+                role="group"
+                aria-label="Uji kondisi ombak di animasi"
+              >
+                {[
+                  { label: "Asli", val: null },
+                  { label: "Tenang", val: 0.4 },
+                  { label: "Tinggi", val: 2.0 },
+                ].map((opt) => {
+                  const active = waveOverrideM === opt.val;
+                  return (
+                    <button
+                      key={opt.val === null ? "live" : String(opt.val)}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setWaveOverrideM(opt.val)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                        active
+                          ? opt.val !== null && opt.val >= 1.6
+                            ? "bg-amber-500 text-[#0e1636]"
+                            : "bg-navy-800 text-white"
+                          : "text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       </div>
