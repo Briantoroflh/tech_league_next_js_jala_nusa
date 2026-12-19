@@ -11,6 +11,7 @@ const TELEGRAM_SAMPLES: Record<
   MessageTab,
   {
     label: string;
+    whenHint: string;
     badge: string;
     badgeClass: string;
     time: string;
@@ -18,7 +19,8 @@ const TELEGRAM_SAMPLES: Record<
   }
 > = {
   depart: {
-    label: "Berangkat",
+    label: "1. Berangkat",
+    whenHint: "Dikirim otomatis saat nakhoda menyetujui rencana & berangkat dari dermaga.",
     badge: "Jadwal Berangkat",
     badgeClass: "bg-safe-50 text-safe-700",
     time: "04:30 WIB",
@@ -29,7 +31,8 @@ const TELEGRAM_SAMPLES: Record<
     ],
   },
   return: {
-    label: "Sudah Pulang",
+    label: "3. Sudah Pulang",
+    whenHint: "Dikirim saat nakhoda lapor pulang. Pengingat darurat langsung dimatikan.",
     badge: "Pulang Selamat",
     badgeClass: "bg-navy-50 text-navy-700",
     time: "12:15 WIB",
@@ -40,7 +43,8 @@ const TELEGRAM_SAMPLES: Record<
     ],
   },
   overdue: {
-    label: "Telat > 90 Menit",
+    label: "2. Telat > 90 Menit",
+    whenHint: "Hanya dikirim jika kapal melewati batas waktu pulang tanpa kabar, lengkap dengan GPS terakhir.",
     badge: "Peringatan Darurat",
     badgeClass: "bg-danger-50 text-danger-500",
     time: "14:00 WIB",
@@ -57,12 +61,8 @@ const WA_FAMILY_TEXT =
   "Assalamualaikum, KM Bahari 02 (Pak Budi) berangkat melaut pukul 04:30 WIB ke Zona B (Teluk Timur), target Tongkol & Cakalang. Cuaca aman (ombak 0,7 m). InsyaAllah bersandar sekitar 12:30 WIB. Info sudah tercatat di Posko Dermaga JalaNusa.";
 
 export function SafetySection() {
-  const [tab, setTab] = useState<MessageTab>("overdue");
-  const [autoDemo, setAutoDemo] = useState(() =>
-    typeof window !== "undefined"
-      ? !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      : true,
-  );
+  const [tab, setTab] = useState<MessageTab>("depart");
+  const [autoDemo, setAutoDemo] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
   const timerRef = useRef<number | null>(null);
   const active = TELEGRAM_SAMPLES[tab];
@@ -200,11 +200,14 @@ export function SafetySection() {
               })}
             </div>
 
+            {/* Kapan pesan ini dikirim */}
+            <p className="mt-3 text-xs leading-relaxed text-slate-600">{active.whenHint}</p>
+
             {/* Pesan Telegram dengan animasi masuk saat berganti */}
             <div
               key={tab}
               role="tabpanel"
-              className={`jn-anim-enter mt-4 rounded-2xl border p-4 ${
+              className={`jn-anim-enter mt-2.5 rounded-2xl border p-4 ${
                 tab === "overdue"
                   ? "border-rose-200/80 bg-rose-50/45"
                   : "border-slate-200/80 bg-[#f6f9fe]"

@@ -29,21 +29,25 @@ export function PlanPreviewCard() {
         ? "bg-amber-600"
         : "bg-danger-500";
   const statusText =
-    status === "aman" ? "Aman" : status === "waspada" ? "Waspada" : "Bahaya";
+    status === "aman" ? "Aman" : status === "waspada" ? "Hati-hati" : "Bahaya";
+  const totalModal = active.result.fuelCost + active.result.iceCost;
 
   return (
     <aside
       aria-label="Ringkasan perjalanan KM Bahari 02"
-      className="rounded-3xl border border-white/80 bg-white/95 p-5 text-slate-900 shadow-2xl shadow-navy-950/25 backdrop-blur-xl sm:p-6"
+      className="rounded-3xl border border-white/85 bg-white/96 p-5 text-slate-900 shadow-2xl shadow-navy-950/30 backdrop-blur-xl sm:p-6"
     >
       {/* Header Kartu Bersih */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
-            KM Bahari 02 · Contoh Langsung
+            Contoh Rencana · KM Bahari 02
           </p>
           <p className="mt-0.5 text-lg font-extrabold tracking-tight text-slate-900">
             {active.zone.name} ({active.zone.code})
+          </p>
+          <p className="text-xs font-medium text-slate-500">
+            Jarak {active.zone.distanceKm} km · Target {active.zone.fish.join(" & ")}
           </p>
         </div>
 
@@ -117,19 +121,19 @@ export function PlanPreviewCard() {
 
       {/* 3 Pilar Utama Sekilas (Bersih Tanpa Kotak Bersarang) */}
       <dl className="mt-4 grid grid-cols-3 gap-2.5 text-center">
-        <div className="rounded-2xl bg-safe-50/80 px-2.5 py-3">
+        <div className="rounded-2xl bg-safe-50/85 px-2.5 py-3">
           <TrendingUp className="mx-auto size-4 text-safe-700" aria-hidden />
           <dt className="mt-1 text-[11px] font-semibold text-safe-700/85">Est. Untung</dt>
-          <dd className="mt-0.5 text-xs font-extrabold text-safe-700 sm:text-sm">
+          <dd className="mt-0.5 text-xs font-extrabold tabular-nums text-safe-700 sm:text-sm">
             {formatRupiah(active.result.netProfit)}
           </dd>
         </div>
 
         <div className="rounded-2xl bg-sky-50/85 px-2.5 py-3">
           <Send className="mx-auto size-4 text-sky-700" aria-hidden />
-          <dt className="mt-1 text-[11px] font-semibold text-sky-700/85">Posko</dt>
-          <dd className="mt-0.5 text-xs font-extrabold text-slate-900 sm:text-sm">
-            Auto Telegram
+          <dt className="mt-1 text-[11px] font-semibold text-sky-700/85">Modal Solar+Es</dt>
+          <dd className="mt-0.5 text-xs font-extrabold tabular-nums text-slate-900 sm:text-sm">
+            {formatRupiah(totalModal)}
           </dd>
         </div>
 
@@ -137,7 +141,7 @@ export function PlanPreviewCard() {
           <MapPin className="mx-auto size-4 text-[#d95d00]" aria-hidden />
           <dt className="mt-1 text-[11px] font-semibold text-amber-800/85">Keamanan</dt>
           <dd className="mt-0.5 text-xs font-extrabold text-slate-900 sm:text-sm">
-            GPS Terpantau
+            Posko &amp; GPS
           </dd>
         </div>
       </dl>
@@ -147,7 +151,7 @@ export function PlanPreviewCard() {
         href="#simulasi"
         className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-navy-800 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-navy-900"
       >
-        <span>Ubah Solar &amp; Cek Peta di Bawah</span>
+        <span>Ubah Modal &amp; Lihat Perubahannya</span>
         <ArrowDown className="size-4" aria-hidden />
       </a>
     </aside>

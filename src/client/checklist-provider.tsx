@@ -7,6 +7,7 @@ type ChecklistContextValue = {
   checkedItems: boolean[];
   toggleItem: (index: number) => void;
   markAllReady: () => void;
+  resetChecklist: () => void;
 };
 
 const ChecklistContext = createContext<ChecklistContextValue | null>(null);
@@ -28,9 +29,13 @@ export function ChecklistProvider({ children }: { children: ReactNode }) {
     setCheckedItems(Array(DEFAULT_CHECKED_ITEMS.length).fill(true));
   };
 
+  const resetChecklist = () => {
+    setCheckedItems(Array(DEFAULT_CHECKED_ITEMS.length).fill(false));
+  };
+
   return (
     <ChecklistContext.Provider
-      value={{ checkedItems, toggleItem, markAllReady }}
+      value={{ checkedItems, toggleItem, markAllReady, resetChecklist }}
     >
       {children}
     </ChecklistContext.Provider>

@@ -3,6 +3,8 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import {
   Anchor,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   BellRing,
   Check,
@@ -65,11 +67,7 @@ const FLOW_STEPS = [
 export function RolesAndFlowSection() {
   const { role, setRole, fuelLiters, iceKg, active } = useLandingDemo();
   const [stepIdx, setStepIdx] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(() =>
-    typeof window !== "undefined"
-      ? !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      : true,
-  );
+  const [autoPlay, setAutoPlay] = useState(false);
   const [hitlApproved, setHitlApproved] = useState(false);
   const [waCopied, setWaCopied] = useState(false);
   const [checkInProgress, setCheckInProgress] = useState(15);
@@ -116,8 +114,8 @@ export function RolesAndFlowSection() {
           </h2>
           <p className="mt-1 text-sm text-slate-500">
             {role === "nakhoda"
-              ? "Lihat animasi alur nakhoda — klik langkah mana saja untuk mencoba langsung."
-              : "Lihat animasi alur petugas — cukup pantau grup Telegram tanpa panel admin rumit."}
+              ? "Pilih langkah 01–04 untuk melihat tugas nakhoda dan bantuan otomatis sistem."
+              : "Pilih langkah 01–04 untuk melihat tugas petugas posko lewat grup Telegram."}
           </p>
         </div>
 
@@ -351,6 +349,35 @@ export function RolesAndFlowSection() {
               </span>
             </div>
           )}
+
+          {/* Navigasi Langkah Sebelumnya / Selanjutnya */}
+          <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setAutoPlay(false);
+                setStepIdx((prev) => (prev === 0 ? FLOW_STEPS.length - 1 : prev - 1));
+              }}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+            >
+              <ArrowLeft className="size-3.5" aria-hidden />
+              Sebelumnya
+            </button>
+            <span className="text-xs font-bold tabular-nums text-slate-500">
+              Langkah {stepIdx + 1} / {FLOW_STEPS.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setAutoPlay(false);
+                setStepIdx((prev) => (prev + 1) % FLOW_STEPS.length);
+              }}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-navy-800 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-navy-900"
+            >
+              Selanjutnya
+              <ArrowRight className="size-3.5" aria-hidden />
+            </button>
+          </div>
         </div>
       </div>
     </section>

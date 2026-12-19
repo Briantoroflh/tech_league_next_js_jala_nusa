@@ -6,6 +6,7 @@ import {
   Copy,
   Fish,
   MessageSquare,
+  ShieldCheck,
   Volume2,
   Waves,
 } from "lucide-react";
@@ -95,28 +96,34 @@ export default function FishermanQuickPanel({
           </button>
         </div>
 
+        <p className="mt-1 text-xs text-slate-500">
+          Ketuk pertanyaan di bawah untuk jawaban singkat
+        </p>
+
         <div className="mt-3 grid grid-cols-3 gap-2">
           {(
             [
-              { id: "aman", label: "Aman jalan?" },
-              { id: "cuan", label: "Ikan cuan?" },
-              { id: "muara", label: "Air muara?" },
+              { id: "aman", label: "Aman jalan?", Icon: ShieldCheck },
+              { id: "cuan", label: "Ikan cuan?", Icon: Fish },
+              { id: "muara", label: "Air muara?", Icon: Waves },
             ] as const
           ).map((btn) => {
             const active = topic === btn.id;
+            const BtnIcon = btn.Icon;
             return (
               <button
                 key={btn.id}
                 type="button"
                 aria-pressed={active}
                 onClick={() => setTopic(btn.id)}
-                className={`min-h-10 rounded-xl border px-2 py-2 text-xs font-bold transition ${
+                className={`inline-flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-2 text-[11.5px] font-bold transition sm:flex-row sm:gap-1.5 sm:text-xs ${
                   active
-                    ? "border-navy-800 bg-navy-800 text-white"
+                    ? "border-navy-800 bg-navy-800 text-white shadow-xs"
                     : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                {btn.label}
+                <BtnIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{btn.label}</span>
               </button>
             );
           })}
@@ -125,7 +132,7 @@ export default function FishermanQuickPanel({
         <p
           key={topic}
           role="status"
-          className="jn-anim-enter mt-3.5 text-sm font-semibold leading-relaxed text-slate-700"
+          className="jn-anim-enter mt-3.5 rounded-2xl border border-sky-100 bg-sky-50/75 px-4 py-3 text-sm font-semibold leading-relaxed text-slate-800"
         >
           {quickReply}
         </p>
@@ -169,11 +176,14 @@ export default function FishermanQuickPanel({
       </div>
 
       {/* 3. KABARI KELUARGA 1 TEKAN */}
-      <div className="pt-4">
+      <div className="space-y-2 pt-4">
+        <p className="text-xs font-medium text-slate-500">
+          Sudah siap melaut? Kabari keluarga tanpa mengetik ulang:
+        </p>
         <button
           type="button"
           onClick={copyFamilyWa}
-          className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-extrabold transition ${
+          className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-extrabold transition active:scale-[0.99] ${
             waCopied
               ? "border-safe-700 bg-safe-700 text-white"
               : "border-emerald-300 bg-safe-50 text-safe-700 hover:bg-emerald-100"

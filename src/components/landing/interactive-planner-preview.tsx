@@ -88,6 +88,31 @@ export function InteractivePlannerPreview() {
   const totalCapital = active.result.fuelCost + active.result.iceCost;
   const reachPct = Math.min(100, Math.max(18, Math.round((active.result.maxRadiusKm / 64) * 100)));
 
+  const isPresetAman = fuelLiters === 40 && iceKg === 50 && !stormMode && picked.zone.id === "B";
+  const isPresetHemat = fuelLiters === 25 && iceKg === 35 && !stormMode;
+  const isPresetBadai = stormMode;
+
+  const applyPreset = (preset: "aman" | "hemat" | "badai") => {
+    if (preset === "aman") {
+      setStormMode(false);
+      setFuelLiters(40);
+      setIceKg(50);
+      setSelectedZoneId("B");
+      return;
+    }
+    if (preset === "hemat") {
+      setStormMode(false);
+      setFuelLiters(25);
+      setIceKg(35);
+      setSelectedZoneId("B"); // Sengaja pilih B agar user melihat batas jangkauan solar otomatis
+      return;
+    }
+    setStormMode(true);
+    setFuelLiters(60);
+    setIceKg(60);
+    setSelectedZoneId("C"); // Sengaja pilih C agar user melihat proteksi badai otomatis
+  };
+
   let rerouteNotice: string | null = null;
   if (wasRerouted) {
     if (!picked.result.reachable) {
@@ -185,6 +210,50 @@ export function InteractivePlannerPreview() {
         hidden={activeTab !== "zone"}
         className="pt-5"
       >
+        {/* Skenario Cepat Sekali Klik agar User Langsung Paham */}
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5">
+          <span className="text-xs font-bold text-slate-600">Coba skenario cepat:</span>
+          <button
+            type="button"
+            aria-pressed={isPresetAman}
+            onClick={() => applyPreset("aman")}
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-bold transition ${
+              isPresetAman
+                ? "bg-safe-700 text-white shadow-2xs"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-safe-50 hover:text-safe-700"
+            }`}
+          >
+            <CheckCircle2 className="size-3.5" aria-hidden />
+            Aman (Rekomendasi)
+          </button>
+          <button
+            type="button"
+            aria-pressed={isPresetHemat}
+            onClick={() => applyPreset("hemat")}
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-bold transition ${
+              isPresetHemat
+                ? "bg-navy-800 text-white shadow-2xs"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-navy-50 hover:text-navy-800"
+            }`}
+          >
+            <Fuel className="size-3.5" aria-hidden />
+            Solar Hemat (25 L)
+          </button>
+          <button
+            type="button"
+            aria-pressed={isPresetBadai}
+            onClick={() => applyPreset("badai")}
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-bold transition ${
+              isPresetBadai
+                ? "bg-danger-500 text-white shadow-2xs"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-danger-50 hover:text-danger-500"
+            }`}
+          >
+            <CloudLightning className="size-3.5" aria-hidden />
+            Simulasi Badai!
+          </button>
+        </div>
+
         <div className="grid gap-5 lg:grid-cols-[0.95fr_1.15fr_1fr]">
           {/* LANGKAH 1: INPUT MODAL + VISUAL JANGKAUAN SOLAR */}
           <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-4">
@@ -383,23 +452,40 @@ export function InteractivePlannerPreview() {
                 </p>
               </div>
 
-              {/* Box Estimasi Untung Bersih dengan angka rolling live */}
-              <div className="mt-3 flex items-center justify-between rounded-2xl border border-emerald-200/80 bg-safe-50 px-4 py-3.5 transition-colors duration-200">
-                <div>
-                  <span className="block text-xs font-bold text-safe-700">
-                    Perkiraan Untung Bersih
-                  </span>
-                  <span className="block text-[11px] text-safe-700/85">
-                    Sudah dipotong solar &amp; es
+              {/* Box Estimasi Untung Bersih dengan angka rolling live + rincian transparan */}
+              <div className="mt-3 rounded-2xl border border-emerald-200/80 bg-safe-50 p-4 transition-colors duration-200">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="block text-xs font-bold text-safe-700">
+                      Perkiraan Untung Bersih
+                    </span>
+                    <span className="block text-[11px] text-safe-700/85">
+                      Sudah dipotong solar &amp; es
+                    </span>
+                  </div>
+                  <span
+                    className={`text-2xl font-extrabold tracking-tight ${
+                      active.result.netProfit >= 0 ? "text-safe-700" : "text-danger-500"
+                    }`}
+                  >
+                    <AnimatedRupiah value={active.result.netProfit} />
                   </span>
                 </div>
-                <span
-                  className={`text-2xl font-extrabold tracking-tight ${
-                    active.result.netProfit >= 0 ? "text-safe-700" : "text-danger-500"
-                  }`}
-                >
-                  <AnimatedRupiah value={active.result.netProfit} />
-                </span>
+
+                <dl className="mt-3 space-y-1 border-t border-emerald-200/70 pt-2.5 text-[11.5px]">
+                  <div className="flex items-center justify-between text-slate-700">
+                    <dt>Hasil jual ({active.result.catchKg} kg)</dt>
+                    <dd className="font-bold tabular-nums text-slate-900">
+                      {formatRupiah(active.result.grossIncome)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <dt>Biaya solar + es</dt>
+                    <dd className="font-semibold tabular-nums text-slate-700">
+                      − {formatRupiah(totalCapital)}
+                    </dd>
+                  </div>
+                </dl>
               </div>
 
               <dl className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
