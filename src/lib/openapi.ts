@@ -246,9 +246,9 @@ export const openApiDocument = {
       },
       post: {
         tags: ["Vessels"],
-        summary: "Tambah profil kapal baru",
+        summary: "Tambah profil kapal baru (Petugas Dermaga)",
         description:
-          "Membuat profil kapal baru milik akun yang sedang login dengan validasi angka positif (> 0) dan verifikasi dermaga asal.",
+          "Membuat profil kapal baru untuk nakhoda (user dengan role NELAYAN). Hanya dapat dijalankan oleh PETUGAS_DERMAGA.",
         operationId: "createVessel",
         security: [{ cookieAuth: [] }],
         requestBody: {
@@ -257,6 +257,7 @@ export const openApiDocument = {
             "application/json": {
               schema: { $ref: "#/components/schemas/CreateVesselRequest" },
               example: {
+                ownerId: 1,
                 vesselName: "KM Bahari 03",
                 homePortId: 1,
                 engineHp: 30,
@@ -295,7 +296,123 @@ export const openApiDocument = {
           },
           "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
           "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/options/ports": {
+      get: {
+        tags: ["Options"],
+        summary: "Opsi Select2 dermaga asal",
+        description:
+          "Endpoint khusus untuk komponen Select2/react-select dermaga asal. Terpisah dari API alur bisnis.",
+        operationId: "listPortOptions",
+        security: [{ cookieAuth: [] }],
+        parameters: [
+          {
+            name: "search",
+            in: "query",
+            required: false,
+            description: "Filter label dermaga (case-insensitive).",
+            schema: { type: "string", maxLength: 100 },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Opsi dermaga berhasil diambil.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SelectOptionsResponse" },
+                example: {
+                  data: [
+                    { value: 1, label: "Dermaga Pelabuhanratu" },
+                    { value: 2, label: "Dermaga Muara Baru" },
+                  ],
+                },
+              },
+            },
+          },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+    },
+    "/api/options/captains": {
+      get: {
+        tags: ["Options"],
+        summary: "Opsi Select2 nakhoda (role NELAYAN)",
+        description:
+          "Endpoint khusus untuk komponen Select2/react-select pemilihan nakhoda oleh Petugas Dermaga. Mencocokkan role_code = 'NELAYAN' atau role_name ILIKE '%nelayan%'.",
+        operationId: "listCaptainOptions",
+        security: [{ cookieAuth: [] }],
+        parameters: [
+          {
+            name: "search",
+            in: "query",
+            required: false,
+            description: "Filter nama atau email nakhoda (case-insensitive).",
+            schema: { type: "string", maxLength: 100 },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Opsi nakhoda berhasil diambil.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SelectOptionsResponse" },
+                example: {
+                  data: [
+                    {
+                      value: 1,
+                      label: "Pak Budi — demo.nelayan@jalanusa.id",
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
+      },
+    },
+    "/api/vessels/captains": {
+      get: {
+        tags: ["Vessels"],
+        summary: "Daftar nakhoda (user role NELAYAN)",
+        description:
+          "Mengambil daftar user dengan role NELAYAN untuk dropdown pemilihan nakhoda saat Petugas Dermaga menambahkan kapal baru.",
+        operationId: "listVesselCaptains",
+        security: [{ cookieAuth: [] }],
+        parameters: [
+          {
+            name: "search",
+            in: "query",
+            required: false,
+            description: "Filter nama atau email nakhoda (case-insensitive).",
+            schema: { type: "string", maxLength: 100 },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Daftar nakhoda berhasil diambil.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CaptainListResponse" },
+                example: {
+                  data: [
+                    {
+                      userId: 1,
+                      fullName: "Pak Budi",
+                      email: "demo.nelayan@jalanusa.id",
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
     },
@@ -380,9 +497,9 @@ export const openApiDocument = {
       },
       delete: {
         tags: ["Vessels"],
-        summary: "Hapus profil kapal",
+        summary: "Hapus profil kapal (Petugas Dermaga)",
         description:
-          "Menghapus profil kapal berdasarkan ID. Mengembalikan 409 VESSEL_IN_USE jika kapal masih direferensikan oleh riwayat pelayaran.",
+          "Menghapus profil kapal berdasarkan ID. Hanya dapat dijalankan oleh PETUGAS_DERMAGA. Mengembalikan 409 VESSEL_IN_USE jika kapal masih direferensikan oleh riwayat pelayaran.",
         operationId: "deleteVessel",
         security: [{ cookieAuth: [] }],
         parameters: [
@@ -587,6 +704,33 @@ export const openApiDocument = {
         },
         required: ["roleId", "roleCode", "roleName"],
       },
+      VesselOwnerDto: {
+        type: "object",
+        properties: {
+          userId: { type: "integer" },
+          fullName: { type: "string" },
+          roleCode: { type: "string", enum: ["NELAYAN", "PETUGAS_DERMAGA"] },
+          roleName: { type: "string" },
+          phoneNumber: { type: "string", nullable: true },
+          email: { type: "string", nullable: true },
+          address: { type: "string", nullable: true },
+          gender: { type: "string", nullable: true },
+          age: { type: "integer", nullable: true },
+          nik: { type: "string", nullable: true },
+        },
+        required: [
+          "userId",
+          "fullName",
+          "roleCode",
+          "roleName",
+          "phoneNumber",
+          "email",
+          "address",
+          "gender",
+          "age",
+          "nik",
+        ],
+      },
       VesselProfileDto: {
         type: "object",
         properties: {
@@ -594,6 +738,7 @@ export const openApiDocument = {
           ownerId: { type: "integer" },
           vesselName: { type: "string" },
           captainName: { type: "string" },
+          owner: { $ref: "#/components/schemas/VesselOwnerDto" },
           engineHp: { type: "integer" },
           boxCapacityKg: { type: "number" },
           fuelConsumptionLPerKm: { type: "number" },
@@ -605,6 +750,7 @@ export const openApiDocument = {
           "ownerId",
           "vesselName",
           "captainName",
+          "owner",
           "engineHp",
           "boxCapacityKg",
           "fuelConsumptionLPerKm",
@@ -637,9 +783,51 @@ export const openApiDocument = {
         },
         required: ["data"],
       },
+      SelectOptionDto: {
+        type: "object",
+        properties: {
+          value: { type: "integer", minimum: 1 },
+          label: { type: "string" },
+        },
+        required: ["value", "label"],
+      },
+      SelectOptionsResponse: {
+        type: "object",
+        properties: {
+          data: {
+            type: "array",
+            items: { $ref: "#/components/schemas/SelectOptionDto" },
+          },
+        },
+        required: ["data"],
+      },
+      CaptainOptionDto: {
+        type: "object",
+        properties: {
+          userId: { type: "integer", minimum: 1 },
+          fullName: { type: "string" },
+          email: { type: "string", nullable: true },
+        },
+        required: ["userId", "fullName", "email"],
+      },
+      CaptainListResponse: {
+        type: "object",
+        properties: {
+          data: {
+            type: "array",
+            items: { $ref: "#/components/schemas/CaptainOptionDto" },
+          },
+        },
+        required: ["data"],
+      },
       CreateVesselRequest: {
         type: "object",
         properties: {
+          ownerId: {
+            type: "integer",
+            minimum: 1,
+            description: "ID user dengan role NELAYAN yang menjadi pemilik/nakhoda kapal.",
+          },
           vesselName: { type: "string", minLength: 2, maxLength: 100 },
           homePortId: { type: "integer", minimum: 1 },
           engineHp: { type: "integer", minimum: 1, maximum: 5000 },
@@ -654,8 +842,18 @@ export const openApiDocument = {
             maximum: 9999.99,
           },
           captainName: { type: "string", minLength: 2, maxLength: 100 },
+          phoneNumber: { type: "string", maxLength: 20, nullable: true },
+          address: { type: "string", maxLength: 500, nullable: true },
+          gender: { type: "string", maxLength: 20, nullable: true },
+          age: { type: "integer", minimum: 0, maximum: 150, nullable: true },
+          nik: {
+            type: "string",
+            pattern: "^\\d{16}$",
+            nullable: true,
+          },
         },
         required: [
+          "ownerId",
           "vesselName",
           "homePortId",
           "engineHp",
@@ -680,6 +878,15 @@ export const openApiDocument = {
             maximum: 9999.99,
           },
           captainName: { type: "string", minLength: 2, maxLength: 100 },
+          phoneNumber: { type: "string", maxLength: 20, nullable: true },
+          address: { type: "string", maxLength: 500, nullable: true },
+          gender: { type: "string", maxLength: 20, nullable: true },
+          age: { type: "integer", minimum: 0, maximum: 150, nullable: true },
+          nik: {
+            type: "string",
+            pattern: "^\\d{16}$",
+            nullable: true,
+          },
         },
         required: [
           "vesselName",

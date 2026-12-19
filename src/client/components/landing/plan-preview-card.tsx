@@ -1,5 +1,5 @@
 import { Clock, Fish, Fuel, Snowflake, Wind } from "lucide-react";
-import { demoPlanPreview as plan, formatRupiah, formatWave } from "@/lib/demo-data";
+import { demoPlanPreview as plan, formatRupiah, formatWave } from "@/client/lib/demo-data";
 
 export function PlanPreviewCard() {
   return (

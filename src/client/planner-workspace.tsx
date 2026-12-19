@@ -16,8 +16,10 @@ import {
   Fish,
   Fuel,
   Hand,
+  Loader2,
   Minus,
   Plus,
+  Save,
   Send,
   Settings2,
   Snowflake,
@@ -25,22 +27,25 @@ import {
   Wind,
   XCircle,
 } from "lucide-react";
-import { CartoonZoneMap } from "@/components/map/cartoon-zone-map";
+import { CartoonZoneMap } from "@/client/components/map/cartoon-zone-map";
 import {
   demoZones,
   formatRupiah,
   formatWave,
   type DemoZone,
   type WaveStatus,
-} from "@/lib/demo-data";
+} from "@/client/lib/demo-data";
 import {
   approveAndStartTrip,
   buildWhatsappSummary,
   evaluateZoneWithVessel,
   updateVesselProfile,
   useJalaNusaState,
-} from "@/lib/jalanusa-store";
-import { LiveAgentTrace, type TraceStepItem } from "@/components/live-agent-trace";
+} from "@/client/lib/jalanusa-store";
+import { updateVessel, VesselApiError } from "@/client/lib/vessel-api";
+import { useVesselSession } from "@/client/vessel-session-provider";
+import { LiveAgentTrace, type TraceStepItem } from "@/client/components/live-agent-trace";
+import { SearchableSelect } from "@/client/components/ui/searchable-select";
 
 const DEPARTURE_OPTIONS = ["03:30", "04:30", "05:30", "16:00"] as const;
 const DURATION_OPTIONS = [6, 8, 10, 12] as const;
@@ -71,7 +76,65 @@ function nowTimeShort(): string {
 
 export function PlannerWorkspace() {
   const state = useJalaNusaState();
-  const isPetugas = state.activeRole === "petugas";
+  const { activeRole, activeVessel, ports, portOptions, applyVesselSaved } =
+    useVesselSession();
+  const [savingVessel, setSavingVessel] = useState(false);
+  const [vesselSaveMsg, setVesselSaveMsg] = useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [vesselFieldErrors, setVesselFieldErrors] = useState<
+    Record<string, string>
+  >({});
+  const [draftHomePortId, setDraftHomePortId] = useState<number | null>(null);
+
+  const selectedHomePortId =
+    draftHomePortId ?? activeVessel?.homePort.portId ?? ports[0]?.portId ?? 0;
+
+  async function handleSaveVesselProfile() {
+    if (!activeVessel) {
+      setVesselSaveMsg({
+        tone: "error",
+        text: "Belum ada kapal aktif di database. Tambahkan di halaman Profil Kapal.",
+      });
+      return;
+    }
+
+    setSavingVessel(true);
+    setVesselSaveMsg(null);
+    setVesselFieldErrors({});
+
+    try {
+      const saved = await updateVessel(activeVessel.vesselId, {
+        vesselName: state.vessel.vesselName.trim(),
+        homePortId: selectedHomePortId,
+        engineHp: Math.round(state.vessel.engineHp),
+        boxCapacityKg: state.vessel.boxCapacityKg,
+        fuelConsumptionLPerKm: state.vessel.fuelConsumptionLPerKm,
+        captainName: state.vessel.captainName.trim() || undefined,
+      });
+
+      applyVesselSaved(saved);
+      setDraftHomePortId(saved.homePort.portId);
+      setVesselSaveMsg({
+        tone: "success",
+        text: `Tersimpan ke database (${saved.vesselName} · ${saved.fuelConsumptionLPerKm} L/km).`,
+      });
+    } catch (error) {
+      if (error instanceof VesselApiError) {
+        setVesselFieldErrors(error.getFieldErrors());
+        setVesselSaveMsg({ tone: "error", text: error.message });
+      } else {
+        setVesselSaveMsg({
+          tone: "error",
+          text: "Gagal menyimpan profil kapal ke database.",
+        });
+      }
+    } finally {
+      setSavingVessel(false);
+    }
+  }
+  const isPetugas = activeRole === "PETUGAS_DERMAGA";
 
   // Langkah 1: Input Modal
   const [fuelLiters, setFuelLiters] = useState(40);
@@ -357,69 +420,142 @@ export function PlannerWorkspace() {
               </button>
             </div>
 
-            {/* Panel Lipat Profil Kapal Mandiri (Pengganti Admin) */}
+            {/* Panel Lipat Profil Kapal Mandiri (Terhubung ke DB Modul 01) */}
             {vesselOpen && (
-              <div className="mt-4 grid gap-3 rounded-2xl border border-navy-100 bg-navy-50/50 p-4 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="block text-xs font-bold text-slate-700">
-                  Nama Kapal
-                  <input
-                    type="text"
-                    value={state.vessel.vesselName}
-                    onChange={(e) =>
-                      updateVesselProfile({ vesselName: e.target.value })
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
-                  />
-                </label>
-                <label className="block text-xs font-bold text-slate-700">
-                  Mesin (PK)
-                  <input
-                    type="number"
-                    min={5}
-                    max={250}
-                    value={state.vessel.engineHp}
-                    onChange={(e) =>
-                      updateVesselProfile({
-                        engineHp: Math.max(5, Number(e.target.value) || 5),
-                      })
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
-                  />
-                </label>
-                <label className="block text-xs font-bold text-slate-700">
-                  Konsumsi Solar (L/km)
-                  <input
-                    type="number"
-                    step={0.05}
-                    min={0.25}
-                    max={5}
-                    value={state.vessel.fuelConsumptionLPerKm}
-                    onChange={(e) =>
-                      updateVesselProfile({
-                        fuelConsumptionLPerKm: Math.max(
-                          0.25,
-                          Number(e.target.value) || 0.625,
-                        ),
-                      })
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
-                  />
-                </label>
-                <label className="block text-xs font-bold text-slate-700">
-                  Kapasitas Boks (kg)
-                  <input
-                    type="number"
-                    min={20}
-                    max={1000}
-                    value={state.vessel.boxCapacityKg}
-                    onChange={(e) =>
-                      updateVesselProfile({
-                        boxCapacityKg: Math.max(20, Number(e.target.value) || 120),
-                      })
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
-                  />
-                </label>
+              <div className="mt-4 space-y-3 rounded-2xl border border-navy-100 bg-navy-50/50 p-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Nama Kapal
+                    <input
+                      type="text"
+                      value={state.vessel.vesselName}
+                      onChange={(e) =>
+                        updateVesselProfile({ vesselName: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                    />
+                    {vesselFieldErrors.vesselName && (
+                      <span className="mt-1 block text-[11px] font-semibold text-rose-600">
+                        {vesselFieldErrors.vesselName}
+                      </span>
+                    )}
+                  </label>
+                  <div className="block text-xs font-bold text-slate-700">
+                    <label htmlFor="planner-home-port" className="mb-1 block">
+                      Dermaga Asal
+                    </label>
+                    <SearchableSelect<number>
+                      id="planner-home-port"
+                      instanceId="planner-home-port"
+                      options={portOptions}
+                      value={selectedHomePortId || null}
+                      onChange={(next) => setDraftHomePortId(next)}
+                      placeholder="Cari dermaga..."
+                      noOptionsMessage="Dermaga tidak ditemukan"
+                    />
+                  </div>
+                  <label className="block text-xs font-bold text-slate-700">
+                    Mesin (PK)
+                    <input
+                      type="number"
+                      min={1}
+                      max={5000}
+                      value={state.vessel.engineHp}
+                      onChange={(e) =>
+                        updateVesselProfile({
+                          engineHp: Math.max(1, Number(e.target.value) || 1),
+                        })
+                      }
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                    />
+                    {vesselFieldErrors.engineHp && (
+                      <span className="mt-1 block text-[11px] font-semibold text-rose-600">
+                        {vesselFieldErrors.engineHp}
+                      </span>
+                    )}
+                  </label>
+                  <label className="block text-xs font-bold text-slate-700">
+                    Konsumsi Solar (L/km)
+                    <input
+                      type="number"
+                      step={0.05}
+                      min={0.05}
+                      max={9999}
+                      value={state.vessel.fuelConsumptionLPerKm}
+                      onChange={(e) =>
+                        updateVesselProfile({
+                          fuelConsumptionLPerKm: Math.max(
+                            0.05,
+                            Number(e.target.value) || 0.45,
+                          ),
+                        })
+                      }
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                    />
+                    {vesselFieldErrors.fuelConsumptionLPerKm && (
+                      <span className="mt-1 block text-[11px] font-semibold text-rose-600">
+                        {vesselFieldErrors.fuelConsumptionLPerKm}
+                      </span>
+                    )}
+                  </label>
+                  <label className="block text-xs font-bold text-slate-700">
+                    Kapasitas Boks (kg)
+                    <input
+                      type="number"
+                      min={1}
+                      max={999999}
+                      value={state.vessel.boxCapacityKg}
+                      onChange={(e) =>
+                        updateVesselProfile({
+                          boxCapacityKg: Math.max(
+                            1,
+                            Number(e.target.value) || 150,
+                          ),
+                        })
+                      }
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                    />
+                    {vesselFieldErrors.boxCapacityKg && (
+                      <span className="mt-1 block text-[11px] font-semibold text-rose-600">
+                        {vesselFieldErrors.boxCapacityKg}
+                      </span>
+                    )}
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="text-xs font-semibold">
+                    {vesselSaveMsg ? (
+                      <span
+                        className={
+                          vesselSaveMsg.tone === "success"
+                            ? "text-emerald-700"
+                            : "text-rose-700"
+                        }
+                      >
+                        {vesselSaveMsg.text}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500">
+                        Perubahan langsung menghitung ulang estimasi; klik simpan agar tersimpan ke database.
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={savingVessel || !activeVessel}
+                    onClick={() => void handleSaveVesselProfile()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-navy-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-navy-800 disabled:opacity-60"
+                  >
+                    {savingVessel ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Save size={14} />
+                    )}
+                    {savingVessel ? "Menyimpan..." : "Simpan ke Database"}
+                  </button>
+                </div>
               </div>
             )}
 

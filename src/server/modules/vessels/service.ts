@@ -1,7 +1,9 @@
 import "server-only";
 
 import type { VesselModuleContract } from "./contract";
+import type { CaptainOptionDto } from "./dto/captain-option-dto";
 import type { PortDto } from "./dto/port-dto";
+import type { SelectOptionDto } from "./dto/select-option-dto";
 import type { RoleCode, SessionRoleDto } from "./dto/session-role-dto";
 import type {
   DeleteVesselResultDto,
@@ -41,6 +43,45 @@ export class VesselService implements VesselModuleContract {
     return portRecords.map(toPortDto);
   }
 
+  async listPortOptions(search?: string): Promise<SelectOptionDto<number>[]> {
+    const portRecords = await this.vesselRepo.listPorts(search);
+    return portRecords.map((port) => ({
+      value: port.portId,
+      label: port.portName,
+    }));
+  }
+
+  async listCaptainOptionsForUser(
+    userEmail: string,
+    search?: string,
+  ): Promise<SelectOptionDto<number>[]> {
+    const captains = await this.listNelayanCaptainsForUser(userEmail, search);
+    return captains.map((captain) => ({
+      value: captain.userId,
+      label: captain.email
+        ? `${captain.fullName} — ${captain.email}`
+        : captain.fullName,
+    }));
+  }
+
+  async listNelayanCaptainsForUser(
+    userEmail: string,
+    search?: string,
+  ): Promise<CaptainOptionDto[]> {
+    const currentUser = await this.resolveCurrentUser(userEmail);
+    const activeRole = normalizeRoleCode(currentUser.roleCode);
+
+    if (activeRole !== "PETUGAS_DERMAGA") {
+      throw new VesselModuleError(
+        403,
+        "FORBIDDEN",
+        "Hanya Petugas Dermaga yang dapat melihat daftar nakhoda",
+      );
+    }
+
+    return this.vesselRepo.listNelayanUsers(search);
+  }
+
   async listVesselsForUser(
     userEmail: string,
     query: ListVesselsQuery,
@@ -70,10 +111,43 @@ export class VesselService implements VesselModuleContract {
     input: CreateVesselInput,
   ): Promise<VesselProfileDto> {
     const currentUser = await this.resolveCurrentUser(userEmail);
+    const activeRole = normalizeRoleCode(currentUser.roleCode);
+
+    if (activeRole !== "PETUGAS_DERMAGA") {
+      throw new VesselModuleError(
+        403,
+        "FORBIDDEN",
+        "Hanya Petugas Dermaga yang dapat menambahkan profil kapal baru",
+      );
+    }
+
+    const ownerUser = await this.vesselRepo.findUserById(input.ownerId);
+    if (!ownerUser) {
+      throw new VesselModuleError(
+        404,
+        "OWNER_NOT_FOUND",
+        `Nakhoda dengan ID ${input.ownerId} tidak ditemukan`,
+        [{ field: "ownerId", message: "Nakhoda tidak ditemukan" }],
+      );
+    }
+
+    const isNelayanOwner =
+      ownerUser.roleCode === "NELAYAN" ||
+      (ownerUser.roleName?.toLowerCase().includes("nelayan") ?? false);
+
+    if (!isNelayanOwner) {
+      throw new VesselModuleError(
+        400,
+        "INVALID_OWNER_ROLE",
+        "Pemilik kapal harus memiliki role NELAYAN",
+        [{ field: "ownerId", message: "Pilih user dengan role NELAYAN" }],
+      );
+    }
+
     await this.assertPortExists(input.homePortId);
 
     const created = await this.vesselRepo.createVessel({
-      ownerId: currentUser.userId,
+      ownerId: ownerUser.userId,
       homePortId: input.homePortId,
       vesselName: input.vesselName,
       engineHp: input.engineHp,
@@ -134,6 +208,11 @@ export class VesselService implements VesselModuleContract {
         boxCapacityKg: input.boxCapacityKg.toFixed(2),
         fuelConsumptionLPerKm: input.fuelConsumptionLPerKm.toFixed(2),
         captainName: input.captainName,
+        phoneNumber: input.phoneNumber,
+        address: input.address,
+        gender: input.gender,
+        age: input.age,
+        nik: input.nik,
       },
     );
 
@@ -145,6 +224,16 @@ export class VesselService implements VesselModuleContract {
     vesselId: number,
   ): Promise<DeleteVesselResultDto> {
     const currentUser = await this.resolveCurrentUser(userEmail);
+    const activeRole = normalizeRoleCode(currentUser.roleCode);
+
+    if (activeRole !== "PETUGAS_DERMAGA") {
+      throw new VesselModuleError(
+        403,
+        "FORBIDDEN",
+        "Hanya Petugas Dermaga yang dapat menghapus profil kapal",
+      );
+    }
+
     const existing = await this.vesselRepo.findVesselById(vesselId);
 
     if (!existing) {
@@ -155,7 +244,6 @@ export class VesselService implements VesselModuleContract {
       );
     }
 
-    this.assertCanAccessVessel(currentUser, existing.ownerId);
     await this.vesselRepo.deleteVessel(vesselId);
 
     return {

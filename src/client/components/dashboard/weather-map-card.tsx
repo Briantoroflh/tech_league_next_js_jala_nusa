@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CloudSun, RefreshCw, Waves } from "lucide-react";
-import { Card, CardTitle } from "@/components/card";
+import { Card, CardTitle } from "@/client/components/card";
 import {
   CartoonZoneMap,
   adaptWorkspaceZonesToMap,
-} from "@/components/map/cartoon-zone-map";
-import { ZONES, type ZoneId } from "@/lib/data";
+} from "@/client/components/map/cartoon-zone-map";
+import { ZONES, type ZoneId } from "@/client/lib/data";
 
 const weatherLevels = [
   { title: "Aman", range: "< 1,2 m", dot: "bg-safe-500" },

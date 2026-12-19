@@ -1,9 +1,9 @@
 "use client";
 
 import { CheckCircle2, Clock3 } from "lucide-react";
-import Header from "@/components/header";
-import HeaderTitle from "@/components/header-title";
-import { CelestialPhaseIcon } from "@/components/celestial-phase-icon";
+import Header from "@/client/components/header";
+import HeaderTitle from "@/client/components/header-title";
+import { CelestialPhaseIcon } from "@/client/components/celestial-phase-icon";
 import { useWorkspaceTime } from "@/client/workspace-time-provider";
 
 export default function DashboardHeaderClient() {

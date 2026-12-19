@@ -1,11 +1,14 @@
 export type {
+  CaptainOptionDto,
   DeleteVesselResultDto,
   PortDto,
   RoleCode,
   RoleDto,
+  SelectOptionDto,
   SessionRoleDto,
   VesselListResponseDto,
   VesselModuleContract,
+  VesselOwnerDto,
   VesselProfileDto,
 } from "./contract";
 export { VesselModuleError } from "./model/vessel-model";

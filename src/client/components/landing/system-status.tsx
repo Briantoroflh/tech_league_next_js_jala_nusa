@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CloudSun, Loader2, RefreshCw, Send } from "lucide-react";
-import { formatWave, systemStatus } from "@/lib/demo-data";
+import { formatWave, systemStatus } from "@/client/lib/demo-data";
 
 const icons = {
   meteo: CloudSun,

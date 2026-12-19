@@ -15,7 +15,7 @@ import {
   Snowflake,
   Wind,
 } from "lucide-react";
-import { CartoonZoneMap } from "@/components/map/cartoon-zone-map";
+import { CartoonZoneMap } from "@/client/components/map/cartoon-zone-map";
 import {
   demoZones,
   evaluateZone,
@@ -23,7 +23,7 @@ import {
   formatWave,
   type DemoZone,
   type WaveStatus,
-} from "@/lib/demo-data";
+} from "@/client/lib/demo-data";
 
 const statusBadge: Record<WaveStatus, { label: string; badge: string }> = {
   aman: { label: "Aman", badge: "bg-safe-50 text-safe-700" },

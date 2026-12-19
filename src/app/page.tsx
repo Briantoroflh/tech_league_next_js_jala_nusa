@@ -1,5 +1,5 @@
-import { LandingView } from "@/components/landing/landing-view";
-import { SiteHeader } from "@/components/landing/site-header";
+import { LandingView } from "@/client/components/landing/landing-view";
+import { SiteHeader } from "@/client/components/landing/site-header";
 
 export default function Home() {
   return (

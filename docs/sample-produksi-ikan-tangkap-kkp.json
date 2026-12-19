@@ -1,0 +1,135 @@
+[
+
+    {
+      "provinsi": "SULAWESI TENGGARA",
+      "id_prov": "74",
+      "kabupaten_kota": "KOLAKA",
+      "id_kab": "7401",
+      "kelompok": "TETENGKEK",
+      "jenis_usaha": "LAUT",
+      "tahun": "2024",
+      "produksi_tangkap": "416.85",
+      "nilai": "10354",
+      "harga": "24838"
+    },
+    {
+      "provinsi": "KALIMANTAN BARAT",
+      "id_prov": "61",
+      "kabupaten_kota": "BENGKAYANG",
+      "id_kab": "6107",
+      "kelompok": "LENCAM",
+      "jenis_usaha": "LAUT",
+      "tahun": "2025",
+      "produksi_tangkap": "26.93",
+      "nilai": "996",
+      "harga": "37000"
+    },
+    {
+      "provinsi": "ACEH",
+      "id_prov": "11",
+      "kabupaten_kota": "KOTA LANGSA",
+      "id_kab": "1174",
+      "kelompok": "TIRAM",
+      "jenis_usaha": "PERAIRAN DARAT",
+      "tahun": "2024",
+      "produksi_tangkap": "263.40",
+      "nilai": "5268",
+      "harga": "20000"
+    },
+    {
+      "provinsi": "SUMATERA BARAT",
+      "id_prov": "13",
+      "kabupaten_kota": "KEPULAUAN MENTAWAI",
+      "id_kab": "1309",
+      "kelompok": "SIPUT",
+      "jenis_usaha": "LAUT",
+      "tahun": "2025",
+      "produksi_tangkap": "4.43",
+      "nilai": "47",
+      "harga": "10564"
+    },
+    {
+      "provinsi": "JAWA TENGAH",
+      "id_prov": "33",
+      "kabupaten_kota": "CILACAP",
+      "id_kab": "3301",
+      "kelompok": "SENUK",
+      "jenis_usaha": "LAUT",
+      "tahun": "2025",
+      "produksi_tangkap": "0.18",
+      "nilai": "3",
+      "harga": "15000"
+    },
+    {
+      "provinsi": "SUMATERA UTARA",
+      "id_prov": "12",
+      "kabupaten_kota": "SAMOSIR",
+      "id_kab": "1217",
+      "kelompok": "LALANG",
+      "jenis_usaha": "PERAIRAN DARAT",
+      "tahun": "2025",
+      "produksi_tangkap": "0.22",
+      "nilai": "3",
+      "harga": "12000"
+    },
+    {
+      "provinsi": "MALUKU",
+      "id_prov": "81",
+      "kabupaten_kota": "BURU SELATAN",
+      "id_kab": "8109",
+      "kelompok": "SULIR",
+      "jenis_usaha": "LAUT",
+      "tahun": "2025",
+      "produksi_tangkap": "8.60",
+      "nilai": "85",
+      "harga": "9877"
+    },
+    {
+      "provinsi": "BANTEN",
+      "id_prov": "36",
+      "kabupaten_kota": "TANGERANG",
+      "id_kab": "3603",
+      "kelompok": "GEROT-GEROT",
+      "jenis_usaha": "LAUT",
+      "tahun": "2024",
+      "produksi_tangkap": "81.65",
+      "nilai": "1199",
+      "harga": "28904"
+    },
+    {
+      "provinsi": "SUMATERA UTARA",
+      "id_prov": "12",
+      "kabupaten_kota": "LABUHANBATU UTARA",
+      "id_kab": "1223",
+      "kelompok": "UDANG REBON",
+      "jenis_usaha": "LAUT",
+      "tahun": "2025",
+      "produksi_tangkap": "3036.60",
+      "nilai": "18220",
+      "harga": "6000"
+    },
+    {
+      "provinsi": "JAWA BARAT",
+      "id_prov": "32",
+      "kabupaten_kota": "TASIKMALAYA",
+      "id_kab": "3206",
+      "kelompok": "GUPI",
+      "jenis_usaha": "PERAIRAN DARAT",
+      "tahun": "2025",
+      "produksi_tangkap": "10.16",
+      "nilai": "305",
+      "harga": "30000"
+    },
+    {
+      "provinsi": "SULAWESI UTARA",
+      "id_prov": "71",
+      "kabupaten_kota": "",
+      "id_kab": null,
+      "kelompok": "TONGKOL KOMO",
+      "jenis_usaha": "LAUT",
+      "tahun": "2016",
+      "produksi_tangkap": "39525.00",
+      "nilai": "419",
+      "harga": "11"
+    }
+]

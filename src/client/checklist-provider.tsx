@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { DEFAULT_CHECKED_ITEMS } from "@/lib/checklist";
+import { DEFAULT_CHECKED_ITEMS } from "@/client/lib/checklist";
 
 type ChecklistContextValue = {
   checkedItems: boolean[];

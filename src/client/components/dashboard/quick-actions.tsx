@@ -7,7 +7,7 @@ import {
   Ship,
   Zap,
 } from "lucide-react";
-import { Card, CardTitle } from "@/components/card";
+import { Card, CardTitle } from "@/client/components/card";
 
 const actions = [
   {

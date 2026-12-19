@@ -34,6 +34,11 @@ export interface UpdateVesselRecordInput {
   boxCapacityKg: string;
   fuelConsumptionLPerKm: string;
   captainName?: string;
+  phoneNumber?: string | null;
+  address?: string | null;
+  gender?: string | null;
+  age?: number | null;
+  nik?: string | null;
 }
 
 function getPgErrorCode(error: unknown): string | undefined {
@@ -79,6 +84,60 @@ export class VesselRepository {
       .limit(1);
 
     return row ?? null;
+  }
+
+  async findUserById(userId: number): Promise<AppUserRecord | null> {
+    const [row] = await this.db
+      .select({
+        userId: users.userId,
+        fullName: users.fullName,
+        email: users.email,
+        isDemoAccount: users.isDemoAccount,
+        roleId: users.roleId,
+        roleCode: roles.roleCode,
+        roleName: roles.roleName,
+      })
+      .from(users)
+      .leftJoin(roles, eq(users.roleId, roles.roleId))
+      .where(eq(users.userId, userId))
+      .limit(1);
+
+    return row ?? null;
+  }
+
+  async listNelayanUsers(search?: string): Promise<
+    {
+      userId: number;
+      fullName: string;
+      email: string | null;
+    }[]
+  > {
+    const nelayanRoleCondition = or(
+      eq(roles.roleCode, "NELAYAN"),
+      ilike(roles.roleName, "%nelayan%"),
+    );
+    const conditions: SQL[] = nelayanRoleCondition ? [nelayanRoleCondition] : [];
+    if (search) {
+      const pattern = `%${escapeIlikePattern(search)}%`;
+      const searchCondition = or(
+        ilike(users.fullName, pattern),
+        ilike(users.email, pattern),
+      );
+      if (searchCondition) {
+        conditions.push(searchCondition);
+      }
+    }
+
+    return this.db
+      .select({
+        userId: users.userId,
+        fullName: users.fullName,
+        email: users.email,
+      })
+      .from(users)
+      .innerJoin(roles, eq(users.roleId, roles.roleId))
+      .where(and(...conditions))
+      .orderBy(asc(users.fullName));
   }
 
   async findRoleByCode(roleCode: RoleCode): Promise<{
@@ -145,6 +204,18 @@ export class VesselRepository {
         ownerId: vessels.ownerId,
         vesselName: vessels.vesselName,
         captainName: users.fullName,
+        owner: {
+          userId: users.userId,
+          fullName: users.fullName,
+          roleCode: roles.roleCode,
+          roleName: roles.roleName,
+          phoneNumber: users.phoneNumber,
+          email: users.email,
+          address: users.address,
+          gender: users.gender,
+          age: users.age,
+          nik: users.nik,
+        },
         engineHp: vessels.engineHp,
         boxCapacityKg: vessels.boxCapacityKg,
         fuelConsumptionLPerKm: vessels.fuelConsumptionLPerKm,
@@ -159,6 +230,7 @@ export class VesselRepository {
       .from(vessels)
       .innerJoin(ports, eq(vessels.homePortId, ports.portId))
       .innerJoin(users, eq(vessels.ownerId, users.userId))
+      .leftJoin(roles, eq(users.roleId, roles.roleId))
       .where(eq(vessels.vesselId, vesselId))
       .limit(1);
 
@@ -172,6 +244,18 @@ export class VesselRepository {
         ownerId: vessels.ownerId,
         vesselName: vessels.vesselName,
         captainName: users.fullName,
+        owner: {
+          userId: users.userId,
+          fullName: users.fullName,
+          roleCode: roles.roleCode,
+          roleName: roles.roleName,
+          phoneNumber: users.phoneNumber,
+          email: users.email,
+          address: users.address,
+          gender: users.gender,
+          age: users.age,
+          nik: users.nik,
+        },
         engineHp: vessels.engineHp,
         boxCapacityKg: vessels.boxCapacityKg,
         fuelConsumptionLPerKm: vessels.fuelConsumptionLPerKm,
@@ -186,6 +270,7 @@ export class VesselRepository {
       .from(vessels)
       .innerJoin(ports, eq(vessels.homePortId, ports.portId))
       .innerJoin(users, eq(vessels.ownerId, users.userId))
+      .leftJoin(roles, eq(users.roleId, roles.roleId))
       .where(eq(vessels.ownerId, userId))
       .orderBy(desc(vessels.updatedAt), asc(vessels.vesselId))
       .limit(1);
@@ -221,6 +306,18 @@ export class VesselRepository {
         ownerId: vessels.ownerId,
         vesselName: vessels.vesselName,
         captainName: users.fullName,
+        owner: {
+          userId: users.userId,
+          fullName: users.fullName,
+          roleCode: roles.roleCode,
+          roleName: roles.roleName,
+          phoneNumber: users.phoneNumber,
+          email: users.email,
+          address: users.address,
+          gender: users.gender,
+          age: users.age,
+          nik: users.nik,
+        },
         engineHp: vessels.engineHp,
         boxCapacityKg: vessels.boxCapacityKg,
         fuelConsumptionLPerKm: vessels.fuelConsumptionLPerKm,
@@ -235,6 +332,7 @@ export class VesselRepository {
       .from(vessels)
       .innerJoin(ports, eq(vessels.homePortId, ports.portId))
       .innerJoin(users, eq(vessels.ownerId, users.userId))
+      .leftJoin(roles, eq(users.roleId, roles.roleId))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(vessels.updatedAt), desc(vessels.vesselId));
   }
@@ -294,10 +392,25 @@ export class VesselRepository {
         })
         .where(eq(vessels.vesselId, vesselId));
 
-      if (input.captainName) {
+      const userPatch: {
+        fullName?: string;
+        phoneNumber?: string | null;
+        address?: string | null;
+        gender?: string | null;
+        age?: number | null;
+        nik?: string | null;
+      } = {};
+      if (input.captainName !== undefined) userPatch.fullName = input.captainName;
+      if (input.phoneNumber !== undefined) userPatch.phoneNumber = input.phoneNumber;
+      if (input.address !== undefined) userPatch.address = input.address;
+      if (input.gender !== undefined) userPatch.gender = input.gender;
+      if (input.age !== undefined) userPatch.age = input.age;
+      if (input.nik !== undefined) userPatch.nik = input.nik;
+
+      if (Object.keys(userPatch).length > 0) {
         await tx
           .update(users)
-          .set({ fullName: input.captainName })
+          .set(userPatch)
           .where(eq(users.userId, ownerId));
       }
     });

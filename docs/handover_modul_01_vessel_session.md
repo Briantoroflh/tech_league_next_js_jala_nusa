@@ -438,3 +438,29 @@ Sesuai arsitektur Modular Monolith di `AGENTS.md`:
 - [ ] Pengguna dapat melihat, menambah, mengubah, dan menghapus Profil Kapal melalui UI dengan dropdown dermaga dari `GET /api/ports` serta penanganan error validasi dan `409 VESSEL_IN_USE`.
 - [ ] Perubahan `fuelConsumptionLPerKm` pada UI Profil Kapal langsung tersinkronisasi dan memengaruhi hasil perhitungan jarak tempuh di Perencana Melaut (Modul 04).
 - [ ] Seluruh data tampilan profil kapal menggunakan data sintetis yang bersih.
+
+---
+
+## 8. Take Action Terpisah (Berdasarkan Analisa Frontend Saat Ini)
+
+> **Status Terkini:** Backend Modul 01 (`GET /api/ports`, `GET/POST /api/vessels`, `GET/PUT/DELETE /api/vessels/[id]`, `PATCH /api/session/role`) **sudah tersedia** di `src/app/api/` dan `src/server/modules/vessels/`. Sisi frontend sebagian besar masih memakai state lokal di `src/lib/jalanusa-store.ts`.
+
+### 8.1 Take Action — Backend
+- [ ] Pastikan *seeder* akun demo (*Pak Budi – KM Bahari 02*), `roles`, `ports`, dan kapal default berjalan idempoten di environment target/demo.
+- [ ] *(Opsional jika diperlukan 1-klik tanpa ketik kredensial di UI)* Pastikan kredensial demo terdokumentasi aman dan pertimbangkan rate limit pada `/api/auth/sign-in/email`.
+- [ ] Pastikan `VesselModuleContract` mengekspor method yang dibutuhkan Modul 04 (`getVesselById`, `getPrimaryVesselByUserId`) dan Modul 08 (nama kapal, nakhoda, dermaga asal).
+- [ ] Sinkronkan `src/lib/openapi.ts` setiap kali ada perubahan skema response/validasi.
+
+### 8.2 Take Action — Frontend
+- [ ] Hubungkan [profile-switcher.tsx](file:///home/briantorofalah/projects/lomba_tech_league/src/client/profile-switcher.tsx) ke `PATCH /api/session/role` (ganti `setActiveRole` lokal) dan refetch data kapal/trip setelah berganti peran.
+- [ ] Hubungkan form **Profil Kapal Mandiri** di [planner-workspace.tsx](file:///home/briantorofalah/projects/lomba_tech_league/src/client/planner-workspace.tsx) ke `GET /api/vessels`, `GET /api/ports`, dan `PUT /api/vessels/[id]`.
+- [ ] Hubungkan halaman [profil-kapal/page.tsx](file:///home/briantorofalah/projects/lomba_tech_league/src/app/(workspace)/profil-kapal/page.tsx) agar menampilkan data nyata dari `GET /api/vessels` (bukan array statis `SHIPS` dari `src/lib/data.ts`), lengkap dengan aksi tambah/ubah/hapus kapal.
+- [ ] Tambahkan tombol *autofill*/login cepat akun demo di halaman landing/login yang tetap menembak `POST /api/auth/sign-in/email`.
+
+---
+
+## 9. Improvisasi Teknis yang Direkomendasikan
+* **Caching Master Dermaga (Redis / In-Memory TTL):** Data `GET /api/ports` jarang berubah; tambahkan *cache* Redis (TTL 24 jam) dengan *invalidation* saat ada perubahan master data agar beban DB turun.
+* **Cache Profil Kapal Aktif:** Simpan `VesselProfileDto` per `vesselId` di Redis (TTL 10–15 menit) dan *invalidate* otomatis saat `PUT`/`DELETE /api/vessels/[id]` karena data ini sering dibaca ulang oleh Modul 04 (perencana) dan Modul 08 (notifikasi).
+* **Optimistic Update & Error Feedback:** Pada *Profile Switcher* dan form edit kapal, tampilkan toast error per field dari `error.details` backend agar ramah pengguna di layar HP.
+* **Single Source of Truth State:** Hapus duplikasi `vessel` di `src/lib/jalanusa-store.ts` setelah integrasi API selesai agar tidak terjadi ketidaksinkronan antara `/profil-kapal` dan `/perencana`.

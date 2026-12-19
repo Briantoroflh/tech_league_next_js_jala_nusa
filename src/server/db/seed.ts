@@ -20,6 +20,15 @@ export const DEMO_ACCOUNT_CONFIG = {
   },
 } as const;
 
+export const DEMO_PETUGAS_CONFIG = {
+  authUserId: "demo-user-petugas-dermaga",
+  authAccountId: "demo-account-petugas-dermaga",
+  email: "petugas.dermaga@jalanusa.id",
+  password: process.env.DEMO_ACCOUNT_PASSWORD ?? "DemoJalanusa2026!",
+  fullName: "Petugas Dermaga",
+  phoneNumber: "081234567891",
+} as const;
+
 const SEED_ROLES = [
   {
     roleCode: "NELAYAN",
@@ -130,12 +139,15 @@ async function seed() {
     }
 
     const nelayanRoleId = roleMap.get("NELAYAN");
+    const petugasRoleId = roleMap.get("PETUGAS_DERMAGA");
     const pelabuhanratuPortId = portMap.get(
       DEMO_ACCOUNT_CONFIG.vessel.homePortName,
     );
 
-    if (!nelayanRoleId || !pelabuhanratuPortId) {
-      throw new Error("Master role NELAYAN atau Dermaga Pelabuhanratu gagal dibuat.");
+    if (!nelayanRoleId || !petugasRoleId || !pelabuhanratuPortId) {
+      throw new Error(
+        "Master role NELAYAN/PETUGAS_DERMAGA atau Dermaga Pelabuhanratu gagal dibuat.",
+      );
     }
 
     console.log("Seeding demo auth_user & auth_account...");
@@ -264,11 +276,100 @@ async function seed() {
       });
     }
 
+    console.log("Seeding demo Petugas Dermaga account...");
+    const [existingPetugasAuth] = await db
+      .select({ id: schema.authUser.id })
+      .from(schema.authUser)
+      .where(eq(schema.authUser.email, DEMO_PETUGAS_CONFIG.email))
+      .limit(1);
+
+    const petugasAuthUserId =
+      existingPetugasAuth?.id ?? DEMO_PETUGAS_CONFIG.authUserId;
+
+    if (existingPetugasAuth) {
+      await db
+        .update(schema.authUser)
+        .set({
+          name: DEMO_PETUGAS_CONFIG.fullName,
+          phoneNumber: DEMO_PETUGAS_CONFIG.phoneNumber,
+          emailVerified: true,
+          updatedAt: now,
+        })
+        .where(eq(schema.authUser.id, petugasAuthUserId));
+    } else {
+      await db.insert(schema.authUser).values({
+        id: petugasAuthUserId,
+        name: DEMO_PETUGAS_CONFIG.fullName,
+        email: DEMO_PETUGAS_CONFIG.email,
+        phoneNumber: DEMO_PETUGAS_CONFIG.phoneNumber,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    const [existingPetugasAccount] = await db
+      .select({ id: schema.authAccount.id })
+      .from(schema.authAccount)
+      .where(
+        and(
+          eq(schema.authAccount.userId, petugasAuthUserId),
+          eq(schema.authAccount.providerId, "credential"),
+        ),
+      )
+      .limit(1);
+
+    if (existingPetugasAccount) {
+      await db
+        .update(schema.authAccount)
+        .set({
+          accountId: petugasAuthUserId,
+          password: hashedPassword,
+          updatedAt: now,
+        })
+        .where(eq(schema.authAccount.id, existingPetugasAccount.id));
+    } else {
+      await db.insert(schema.authAccount).values({
+        id: DEMO_PETUGAS_CONFIG.authAccountId,
+        accountId: petugasAuthUserId,
+        providerId: "credential",
+        userId: petugasAuthUserId,
+        password: hashedPassword,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    const [petugasUser] = await db
+      .insert(schema.users)
+      .values({
+        roleId: petugasRoleId,
+        fullName: DEMO_PETUGAS_CONFIG.fullName,
+        email: DEMO_PETUGAS_CONFIG.email,
+        phoneNumber: DEMO_PETUGAS_CONFIG.phoneNumber,
+        isDemoAccount: true,
+      })
+      .onConflictDoUpdate({
+        target: schema.users.email,
+        set: {
+          roleId: petugasRoleId,
+          fullName: DEMO_PETUGAS_CONFIG.fullName,
+          phoneNumber: DEMO_PETUGAS_CONFIG.phoneNumber,
+          isDemoAccount: true,
+        },
+      })
+      .returning({
+        userId: schema.users.userId,
+        email: schema.users.email,
+      });
+
     console.log("Seed Modul 01 selesai:", {
       rolesCount: roleMap.size,
       portsCount: portMap.size,
-      demoEmail: demoUser.email,
-      demoUserId: demoUser.userId,
+      demoNelayanEmail: demoUser.email,
+      demoNelayanUserId: demoUser.userId,
+      demoPetugasEmail: petugasUser.email,
+      demoPetugasUserId: petugasUser.userId,
       vesselName: DEMO_ACCOUNT_CONFIG.vessel.vesselName,
     });
   } finally {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Bell, CloudSun, Fish, Ship } from "lucide-react";
-import { Card, CardTitle } from "@/components/card";
+import { Card, CardTitle } from "@/client/components/card";
 
 const notifications = [
   {

@@ -10,8 +10,8 @@ import {
   getWaveStatus,
   type DemoZone,
   type WaveStatus,
-} from "@/lib/demo-data";
-import type { Zone } from "@/lib/data";
+} from "@/client/lib/demo-data";
+import type { Zone } from "@/client/lib/data";
 
 export interface ZoneEvaluationItem {
   zone: DemoZone;

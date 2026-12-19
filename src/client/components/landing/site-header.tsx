@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
-import { JalaNusaLogo } from "@/components/brand/jalanusa-logo";
+import { JalaNusaLogo } from "@/client/components/brand/jalanusa-logo";
 
 const navLinks = [
   { id: "simulasi", href: "#simulasi", label: "Simulasi" },

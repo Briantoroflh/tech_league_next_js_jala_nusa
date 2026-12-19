@@ -29,6 +29,37 @@ export const updateVesselSchema = z.object({
     .min(2, "Nama nakhoda minimal 2 karakter")
     .max(100, "Nama nakhoda maksimal 100 karakter")
     .optional(),
+  phoneNumber: z
+    .string({ error: "Nomor telepon wajib berupa teks" })
+    .trim()
+    .max(20, "Nomor telepon maksimal 20 karakter")
+    .nullable()
+    .optional(),
+  address: z
+    .string({ error: "Alamat wajib berupa teks" })
+    .trim()
+    .max(500, "Alamat maksimal 500 karakter")
+    .nullable()
+    .optional(),
+  gender: z
+    .string({ error: "Jenis kelamin wajib berupa teks" })
+    .trim()
+    .max(20, "Jenis kelamin maksimal 20 karakter")
+    .nullable()
+    .optional(),
+  age: z
+    .number({ error: "Usia wajib berupa angka" })
+    .int("Usia harus berupa bilangan bulat")
+    .min(0, "Usia minimal 0")
+    .max(150, "Usia maksimal 150")
+    .nullable()
+    .optional(),
+  nik: z
+    .string({ error: "NIK wajib berupa teks" })
+    .trim()
+    .regex(/^\d{16}$/, "NIK harus terdiri dari 16 digit angka")
+    .nullable()
+    .optional(),
 });
 
 export type UpdateVesselInput = z.infer<typeof updateVesselSchema>;

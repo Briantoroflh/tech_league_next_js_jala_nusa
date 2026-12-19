@@ -1,11 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Bell, Moon, Sun, Sunrise, Sunset } from "lucide-react";
-import headerImage from "@/assets/header.png";
-import { JalaNusaLogo } from "@/components/brand/jalanusa-logo";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Bell, LogOut, Moon, Sun, Sunrise, Sunset } from "lucide-react";
+import headerImage from "@/client/assets/header.png";
+import { signOut } from "@/client/auth-client";
+import { JalaNusaLogo } from "@/client/components/brand/jalanusa-logo";
 import {
   PHASE_META,
   useWorkspaceTime,
@@ -36,7 +38,20 @@ const PHASE_BUTTONS: { id: DayPhase; label: string; Icon: typeof Sun }[] = [
 const PHASE_CYCLE: DayPhase[] = ["pagi", "siang", "sore", "malam"];
 
 export default function Header({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const { phase, isAuto, setManualPhase, resetToAuto } = useWorkspaceTime();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      router.replace("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   const currentPhaseMeta =
     PHASE_BUTTONS.find((item) => item.id === phase) ?? PHASE_BUTTONS[0];
@@ -205,6 +220,18 @@ export default function Header({ children }: { children: ReactNode }) {
           <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#ff6d00] text-[10px] font-extrabold text-[#0e1636]">
             2
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={signingOut}
+          title="Keluar dari akun"
+          aria-label="Keluar dari akun"
+          className="inline-flex h-8.5 items-center gap-1.5 rounded-full border border-white/20 bg-navy-950/45 px-2.5 text-[11px] font-bold text-white/95 backdrop-blur-xs transition hover:bg-rose-600/80 disabled:opacity-60 sm:h-9 sm:px-3"
+        >
+          <LogOut size={14} />
+          <span className="hidden sm:inline">{signingOut ? "Keluar..." : "Keluar"}</span>
         </button>
 
         <Link

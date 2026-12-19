@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { Bot, ChevronRight, Send, Sparkles } from "lucide-react";
-import { ZONES, profit, rupiah } from "@/lib/data";
+import { ZONES, profit, rupiah } from "@/client/lib/data";
 
 const prompts = [
   "Cari lokasi terbaik hari ini",

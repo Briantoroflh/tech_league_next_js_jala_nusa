@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 export const createVesselSchema = z.object({
+  ownerId: z
+    .number({ error: "Nakhoda (pemilik kapal) wajib dipilih" })
+    .int("ID nakhoda harus berupa bilangan bulat")
+    .positive("ID nakhoda harus lebih besar dari 0"),
   vesselName: z
     .string({ error: "Nama kapal wajib berupa teks" })
     .trim()

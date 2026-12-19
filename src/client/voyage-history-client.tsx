@@ -20,12 +20,12 @@ import {
   TrendingUp,
   Waves,
 } from "lucide-react";
-import Header from "@/components/header";
-import HeaderTitle from "@/components/header-title";
-import { Card, CardTitle } from "@/components/card";
-import BoatIllustration from "@/components/boat-illustration";
-import { CartoonRoutePinMap } from "@/components/map/cartoon-zone-map";
-import { DEMO_PORT, demoZones } from "@/lib/demo-data";
+import Header from "@/client/components/header";
+import HeaderTitle from "@/client/components/header-title";
+import { Card, CardTitle } from "@/client/components/card";
+import BoatIllustration from "@/client/components/boat-illustration";
+import { CartoonRoutePinMap } from "@/client/components/map/cartoon-zone-map";
+import { DEMO_PORT, demoZones } from "@/client/lib/demo-data";
 
 type VoyageStatus = "Selesai" | "Terlambat";
 

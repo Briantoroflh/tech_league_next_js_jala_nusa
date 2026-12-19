@@ -21,7 +21,7 @@ import {
   ShieldCheck,
   TrendingUp,
 } from "lucide-react";
-import { formatRupiah, formatWave } from "@/lib/demo-data";
+import { formatRupiah, formatWave } from "@/client/lib/demo-data";
 import {
   completeTripAndLearn,
   recordLastKnownGps,
@@ -29,8 +29,9 @@ import {
   toggleChecklistItem,
   triggerOverdueWatchdog,
   useJalaNusaState,
-} from "@/lib/jalanusa-store";
-import { LiveAgentTrace, type TraceStepItem } from "@/components/live-agent-trace";
+} from "@/client/lib/jalanusa-store";
+import { LiveAgentTrace, type TraceStepItem } from "@/client/components/live-agent-trace";
+import { useVesselSession } from "@/client/vessel-session-provider";
 
 const CATEGORY_LABEL = {
   ALAT_TANGKAP: "Alat Tangkap",
@@ -40,8 +41,9 @@ const CATEGORY_LABEL = {
 
 export function VoyageWorkspace() {
   const state = useJalaNusaState();
+  const { activeRole } = useVesselSession();
   const trip = state.activeTrip;
-  const isPetugas = state.activeRole === "petugas";
+  const isPetugas = activeRole === "PETUGAS_DERMAGA";
 
   const [locating, setLocating] = useState(false);
   const [sliderVal, setSliderVal] = useState(0);

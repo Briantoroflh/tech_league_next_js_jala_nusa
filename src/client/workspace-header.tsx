@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Anchor, Compass, Home } from "lucide-react";
-import { JalaNusaLogo } from "@/components/brand/jalanusa-logo";
-import { useJalaNusaState } from "@/lib/jalanusa-store";
+import { JalaNusaLogo } from "@/client/components/brand/jalanusa-logo";
+import { useJalaNusaState } from "@/client/lib/jalanusa-store";
 import { ProfileSwitcher } from "./profile-switcher";
 
 export function WorkspaceHeader() {

@@ -6,8 +6,8 @@ import {
   MapPin,
   Ship,
 } from "lucide-react";
-import { Card, CardTitle } from "@/components/card";
-import BoatIllustration from "@/components/boat-illustration";
+import { Card, CardTitle } from "@/client/components/card";
+import BoatIllustration from "@/client/components/boat-illustration";
 
 export default function ActiveVoyagePreview() {
   return (
