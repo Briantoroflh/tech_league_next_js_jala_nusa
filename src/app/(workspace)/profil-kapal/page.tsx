@@ -6,7 +6,7 @@ import { VesselManagementClient } from "@/client/vessel-management-client";
 
 export const metadata: Metadata = {
   title: "Profil Kapal | JalaNusa",
-  description: "Kelola profil kapal, dermaga asal, spesifikasi mesin & BBM, dan peran aktif.",
+  description: "Spesifikasi kapal, kapasitas palka es, konsumsi BBM, dan peran posko dermaga.",
 };
 
 export default function ProfilKapalPage() {

@@ -18,10 +18,10 @@ export default function HeaderTitle({
         {icon}
       </span>
       <div className="min-w-0 flex-1">
-        <h1 className="text-lg font-extrabold leading-tight tracking-tight drop-shadow-xs sm:truncate sm:text-2xl">
+        <h1 className="text-base font-extrabold leading-tight tracking-tight sm:truncate sm:text-xl">
           {title}
         </h1>
-        <p className="mt-0.5 text-xs leading-snug text-sky-100/95 drop-shadow-xs sm:truncate sm:text-sm">
+        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-sky-100/85 sm:line-clamp-1 sm:text-[13px]">
           {subtitle}
         </p>
       </div>

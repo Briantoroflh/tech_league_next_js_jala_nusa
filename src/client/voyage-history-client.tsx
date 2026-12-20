@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Anchor,
   CalendarDays,
@@ -26,6 +26,7 @@ import { Card, CardTitle } from "@/client/components/card";
 import BoatIllustration from "@/client/components/boat-illustration";
 import { CartoonRoutePinMap } from "@/client/components/map/cartoon-zone-map";
 import { DEMO_PORT, demoZones } from "@/client/lib/demo-data";
+import { useWorkspaceTime } from "@/client/workspace-time-provider";
 
 type VoyageStatus = "Selesai" | "Terlambat";
 
@@ -282,25 +283,25 @@ function HistoryRow({
             <span className="text-sm font-extrabold text-ink">{voyage.id}</span>
             <StatusBadge status={voyage.status} />
           </span>
-          <span className="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-muted">
-            <CalendarDays size={12} className="shrink-0 text-ocean" />
+          <span className="mt-1 flex items-center gap-1.5 text-xs font-medium text-muted">
+            <CalendarDays size={13} className="shrink-0 text-ocean" />
             {voyage.date} · {voyage.departure} – {voyage.returnTime} WIB
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted">
-            <MapPin size={12} className="shrink-0 text-ocean" />
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+            <MapPin size={13} className="shrink-0 text-ocean" />
             {voyage.zone} · {voyage.region}
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted">
-            <Anchor size={12} className="shrink-0 text-ocean" />
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-slate-600">
+            <Anchor size={13} className="shrink-0 text-ocean" />
             {voyage.catch}
           </span>
         </span>
-        <span className="col-span-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 sm:col-span-1 sm:justify-end sm:border-t-0 sm:pt-0">
+        <span className="col-span-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 sm:col-span-1 sm:justify-end sm:border-t-0 sm:pt-0">
           <span className="text-left sm:text-right">
-            <span className="block text-sm font-extrabold text-ink">
+            <span className="block text-sm font-extrabold text-safe-700 tabular-nums">
               {formatRupiah(voyage.profit)}
             </span>
-            <span className="block text-[10px] text-muted">Profit Bersih</span>
+            <span className="block text-[11px] font-medium text-muted">Untung Bersih</span>
           </span>
           <ChevronRight size={18} className="shrink-0 text-ocean-dark" />
         </span>
@@ -310,7 +311,9 @@ function HistoryRow({
 }
 
 export default function VoyageHistoryClient() {
-  const [range, setRange] = useState("30");
+  const { clockLabel, dateLabel } = useWorkspaceTime();
+  const detailRef = useRef<HTMLDivElement>(null);
+  const [range, setRange] = useState("all");
   const [vessel, setVessel] = useState("all");
   const [status, setStatus] = useState("all");
   const [query, setQuery] = useState("");
@@ -346,6 +349,15 @@ export default function VoyageHistoryClient() {
     filteredVoyages.find((voyage) => voyage.id === selectedId) ??
     filteredVoyages[0];
 
+  const totalProfit = useMemo(
+    () => filteredVoyages.reduce((sum, item) => sum + item.profit, 0),
+    [filteredVoyages],
+  );
+  const onTimeCount = useMemo(
+    () => filteredVoyages.filter((item) => item.status === "Selesai").length,
+    [filteredVoyages],
+  );
+
   const updateFilter = (update: () => void) => {
     update();
     setPage(1);
@@ -380,27 +392,64 @@ export default function VoyageHistoryClient() {
           subtitle="Lihat riwayat perjalanan kapal dan hasilnya."
         />
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-          <span className="flex items-center gap-1.5 rounded-full border border-emerald-100/20 bg-emerald-950/60 px-3 py-1.5 text-[10px] font-bold sm:px-4 sm:text-xs">
-            <CheckCircle2 size={14} className="text-emerald-300" />
-            Sistem Normal
-          </span>
-          <div className="flex items-center gap-2 px-1">
-            <Clock3 size={19} className="text-blue-100" />
-            <span>
-              <span className="block text-[11px] font-bold leading-tight sm:text-xs">
-                07:45 WIB
-              </span>
-              <span className="block text-[9px] leading-tight text-blue-100/75 sm:text-[10px]">
-                Sen, 9 Des 2026
-              </span>
+          <div className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-navy-950/55 px-3 backdrop-blur-xs">
+            <Clock3 size={13} className="shrink-0 text-sky-200" />
+            <span className="text-xs font-bold leading-none">{clockLabel}</span>
+            <span className="text-white/35" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-[11px] font-medium leading-none text-sky-100/85">
+              {dateLabel}
             </span>
           </div>
         </div>
       </Header>
-      <main className="mx-auto w-full max-w-400 space-y-3 p-3">
+      <main className="mx-auto w-full max-w-360 space-y-4 p-4 sm:p-6">
+        {/* Ringkasan Cepat */}
+        <section
+          aria-label="Ringkasan riwayat"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+        >
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm shadow-slate-900/5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-700">
+              <Ship size={20} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-muted">Total Perjalanan</p>
+              <p className="text-lg font-extrabold text-ink tabular-nums">
+                {filteredVoyages.length} kali
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-2xl border border-emerald-200/80 bg-safe-50/70 px-4 py-3.5 shadow-sm shadow-slate-900/5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-100 text-safe-700">
+              <TrendingUp size={20} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-emerald-800">Total Untung Bersih</p>
+              <p className="truncate text-lg font-extrabold text-safe-700 tabular-nums">
+                {formatRupiah(totalProfit)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm shadow-slate-900/5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700">
+              <CheckCircle2 size={20} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-muted">Pulang Tepat Waktu</p>
+              <p className="text-lg font-extrabold text-ink tabular-nums">
+                {onTimeCount} dari {filteredVoyages.length}
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section
           aria-label="Filter riwayat pelayaran"
-          className="grid gap-2 rounded-2xl border border-blue-100 bg-white/80 p-2 shadow-sm md:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)]"
+          className="grid gap-2.5 rounded-3xl border border-slate-200/90 bg-white p-3 shadow-sm shadow-slate-900/5 md:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)]"
         >
           <div className="grid gap-2 sm:grid-cols-3">
             <label className="flex min-w-0 items-center gap-2 rounded-xl border border-blue-100 bg-white px-3 py-2">
@@ -475,28 +524,28 @@ export default function VoyageHistoryClient() {
               onChange={(event) =>
                 updateFilter(() => setQuery(event.target.value))
               }
-              placeholder="Cari nama kapal, zona, atau ID trip..."
-              className="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+              placeholder="Cari nama kapal, zona, atau ikan..."
+              className="min-w-0 flex-1 bg-transparent text-xs font-medium text-ink outline-none placeholder:text-muted"
             />
           </label>
         </section>
 
-        <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,0.98fr)_minmax(0,1.02fr)]">
-          <Card className="flex min-h-0 min-w-0 flex-col xl:min-h-150">
+        <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,0.98fr)_minmax(0,1.02fr)] xl:items-start">
+          <Card className="flex min-h-0 min-w-0 flex-col p-4 sm:p-5">
             <CardTitle
               icon={<ClipboardList size={21} />}
               aside={
-                <span className="text-[11px] font-semibold text-muted">
-                  Total {filteredVoyages.length} perjalanan
+                <span className="text-xs font-semibold text-muted">
+                  {filteredVoyages.length} perjalanan
                 </span>
               }
             >
-              Daftar Riwayat Pelayaran
+              Daftar Riwayat
             </CardTitle>
 
             <div className="min-h-0 flex-1 overflow-y-auto">
               {pageVoyages.length > 0 ? (
-                <ul className="space-y-1">
+                <ul className="space-y-1.5">
                   {pageVoyages.map((voyage) => (
                     <HistoryRow
                       key={voyage.id}
@@ -505,6 +554,12 @@ export default function VoyageHistoryClient() {
                       onSelect={() => {
                         setSelectedId(voyage.id);
                         setCopyMessage("");
+                        if (window.innerWidth < 1280) {
+                          detailRef.current?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "start",
+                          });
+                        }
                       }}
                     />
                   ))}
@@ -586,68 +641,68 @@ export default function VoyageHistoryClient() {
             </div>
           </Card>
 
-          <div className="flex min-w-0 flex-col gap-3">
+          <div ref={detailRef} className="flex min-w-0 scroll-mt-4 flex-col gap-4">
             {selectedVoyage ? (
               <>
-                <Card className="min-w-0">
-                  <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-line pb-2">
+                <Card className="min-w-0 p-4 sm:p-5">
+                  <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-line pb-2.5">
                     <CheckCircle2
                       size={22}
                       className="shrink-0 text-emerald-600"
                     />
                     <h2 className="min-w-0 flex-1 text-base font-extrabold text-ink">
-                      Detail Pelayaran {selectedVoyage.id}
+                      Rincian Perjalanan {selectedVoyage.id}
                     </h2>
                     <StatusBadge status={selectedVoyage.status} />
                   </div>
-                  <dl className="grid grid-cols-2 gap-y-3 sm:grid-cols-4">
-                    <div className="flex min-w-0 items-start gap-2 border-blue-100 pr-2 sm:border-r">
+                  <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="flex min-w-0 items-start gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
                       <Ship size={18} className="mt-0.5 shrink-0 text-ocean" />
                       <div className="min-w-0">
-                        <dt className="text-[10px] text-muted">Kapal</dt>
-                        <dd className="text-xs font-bold text-ink">
+                        <dt className="text-[11px] font-medium text-muted">Kapal</dt>
+                        <dd className="text-xs font-extrabold text-ink">
                           {selectedVoyage.vessel}
                           <span className="block font-medium text-muted">
-                            (Pak Budi)
+                            Pak Budi
                           </span>
                         </dd>
                       </div>
                     </div>
-                    <div className="flex min-w-0 items-start gap-2 px-0 sm:px-3">
+                    <div className="flex min-w-0 items-start gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
                       <MapPin
                         size={18}
                         className="mt-0.5 shrink-0 text-ocean"
                       />
                       <div className="min-w-0">
-                        <dt className="text-[10px] text-muted">Zona</dt>
-                        <dd className="text-xs font-bold text-ink">
+                        <dt className="text-[11px] font-medium text-muted">Zona</dt>
+                        <dd className="text-xs font-extrabold text-ink">
                           {selectedVoyage.zone}
                           <span className="block font-medium text-muted">
-                            ({selectedVoyage.region})
+                            {selectedVoyage.region}
                           </span>
                         </dd>
                       </div>
                     </div>
-                    <div className="flex min-w-0 items-start gap-2 border-blue-100 pr-2 sm:border-l sm:px-3">
+                    <div className="flex min-w-0 items-start gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
                       <Anchor
                         size={18}
                         className="mt-0.5 shrink-0 text-ocean"
                       />
                       <div className="min-w-0">
-                        <dt className="text-[10px] text-muted">Hasil Tangkapan</dt>
-                        <dd className="text-xs font-bold text-ink">
+                        <dt className="text-[11px] font-medium text-muted">Hasil Ikan</dt>
+                        <dd className="text-xs font-extrabold text-ink">
                           {selectedVoyage.catch}
                         </dd>
                       </div>
                     </div>
-                    <div className="flex min-w-0 items-start gap-2 border-blue-100 sm:border-l sm:pl-3">
+                    <div className="flex min-w-0 items-start gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
                       <CalendarDays
                         size={18}
                         className="mt-0.5 shrink-0 text-ocean"
                       />
                       <div className="min-w-0">
-                        <dt className="text-[10px] text-muted">Tanggal</dt>
-                        <dd className="text-xs font-bold text-ink">
+                        <dt className="text-[11px] font-medium text-muted">Tanggal</dt>
+                        <dd className="text-xs font-extrabold text-ink">
                           {selectedVoyage.date}
                           <span className="block font-medium text-muted">
                             {selectedVoyage.departure} –{" "}
@@ -659,81 +714,82 @@ export default function VoyageHistoryClient() {
                   </dl>
                 </Card>
 
-                <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1.65fr)_minmax(175px,0.9fr)]">
+                <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1.35fr)_minmax(220px,0.9fr)]">
                   <VoyageMap voyage={selectedVoyage} />
-                  <Card className="min-w-0">
-                    <h3 className="mb-3 text-sm font-extrabold text-ink">
-                      Ringkasan Hasil
-                    </h3>
-                    <dl className="space-y-3">
-                      <div className="flex items-start gap-2.5">
-                        <Waves size={19} className="mt-0.5 shrink-0 text-ocean" />
-                        <div>
-                          <dt className="text-[10px] text-muted">Jarak Tempuh</dt>
-                          <dd className="text-xs font-bold text-ink">
-                            ± {selectedVoyage.distance} km
-                          </dd>
+                  <Card className="flex min-w-0 flex-col justify-between p-4 sm:p-5">
+                    <div>
+                      <h3 className="mb-3 text-sm font-extrabold text-ink">
+                        Ringkasan Hasil
+                      </h3>
+                      <dl className="space-y-3">
+                        <div className="flex items-start gap-2.5">
+                          <Waves size={18} className="mt-0.5 shrink-0 text-ocean" />
+                          <div className="min-w-0">
+                            <dt className="text-[11px] font-medium text-muted">
+                              Jarak Tempuh
+                            </dt>
+                            <dd className="text-xs font-extrabold text-ink">
+                              ± {selectedVoyage.distance} km
+                            </dd>
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <Clock3 size={19} className="mt-0.5 shrink-0 text-ocean" />
-                        <div>
-                          <dt className="text-[10px] text-muted">Durasi Melaut</dt>
-                          <dd className="text-xs font-bold text-ink">
-                            {selectedVoyage.duration}
-                          </dd>
+                        <div className="flex items-start gap-2.5">
+                          <Clock3 size={18} className="mt-0.5 shrink-0 text-ocean" />
+                          <div className="min-w-0">
+                            <dt className="text-[11px] font-medium text-muted">
+                              Durasi Melaut
+                            </dt>
+                            <dd className="text-xs font-extrabold text-ink">
+                              {selectedVoyage.duration}
+                            </dd>
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <Fuel size={19} className="mt-0.5 shrink-0 text-ocean" />
-                        <div>
-                          <dt className="text-[10px] text-muted">
-                            Konsumsi Solar
-                          </dt>
-                          <dd className="text-xs font-bold text-ink">
-                            ± {selectedVoyage.fuel} Liter
-                          </dd>
+                        <div className="flex items-start gap-2.5">
+                          <Fuel size={18} className="mt-0.5 shrink-0 text-ocean" />
+                          <div className="min-w-0">
+                            <dt className="text-[11px] font-medium text-muted">
+                              Pemakaian Solar
+                            </dt>
+                            <dd className="text-xs font-extrabold text-ink">
+                              ± {selectedVoyage.fuel} Liter
+                            </dd>
+                          </div>
                         </div>
+                      </dl>
+                    </div>
+
+                    <div className="mt-4 overflow-hidden rounded-2xl border border-emerald-200 bg-safe-50 p-3.5">
+                      <div className="flex items-center gap-2 text-emerald-900">
+                        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-600">
+                          <TrendingUp size={15} />
+                        </span>
+                        <p className="text-xs font-bold">Untung Bersih</p>
                       </div>
-                    </dl>
-                    <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-600">
-                        <TrendingUp size={21} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-medium text-emerald-900">
-                          Profit Bersih
-                        </p>
-                        <p className="text-base font-extrabold leading-tight text-emerald-800">
-                          {formatRupiah(selectedVoyage.profit)}
-                        </p>
-                      </div>
-                      <TrendingUp
-                        size={18}
-                        className="shrink-0 text-emerald-600"
-                      />
+                      <p className="mt-1.5 whitespace-nowrap text-lg font-extrabold tracking-tight text-safe-700 tabular-nums sm:text-xl">
+                        {formatRupiah(selectedVoyage.profit)}
+                      </p>
                     </div>
                   </Card>
                 </div>
 
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-                  <Card className="min-w-0">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <h3 className="text-xs font-extrabold text-ink">
-                        Checklist yang Digunakan
+                <div className="grid gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                  <Card className="min-w-0 p-4 sm:p-5">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-extrabold text-ink">
+                        Bekal yang Dicek
                       </h3>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-800">
-                        <CheckCircle2 size={14} />
-                        100%
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
+                        <CheckCircle2 size={13} />
+                        Lengkap
                       </span>
                     </div>
-                    <ul className="grid grid-cols-2 gap-x-2 gap-y-1">
+                    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {checklistItems.map((item) => (
                         <li
                           key={item}
-                          className="flex items-center gap-1.5 text-[10px] font-medium text-ink"
+                          className="flex items-center gap-2 text-xs font-semibold text-ink"
                         >
-                          <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
+                          <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
                             <Check size={11} strokeWidth={3} />
                           </span>
                           {item}
@@ -742,19 +798,19 @@ export default function VoyageHistoryClient() {
                     </ul>
                   </Card>
 
-                  <Card className="min-w-0">
-                    <h3 className="mb-2 text-xs font-extrabold text-ink">
-                      Laporan &amp; Notifikasi
+                  <Card className="min-w-0 p-4 sm:p-5">
+                    <h3 className="mb-2.5 text-sm font-extrabold text-ink">
+                      Kabar ke Posko &amp; Keluarga
                     </h3>
-                    <div className="flex items-start gap-2">
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sky-500 text-white">
+                    <div className="flex items-start gap-2.5">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sky-500 text-white">
                         <FileText size={17} />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[10px] font-semibold leading-snug text-ink">
-                          Laporan terkirim ke Grup Posko Dermaga
+                        <p className="text-xs font-bold leading-snug text-ink">
+                          Sudah dilaporkan ke Grup Posko Dermaga
                         </p>
-                        <span className="mt-1 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-bold text-emerald-800">
+                        <span className="mt-1 inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-800">
                           {selectedVoyage.date}, 13:00 WIB
                         </span>
                       </div>
@@ -762,14 +818,14 @@ export default function VoyageHistoryClient() {
                     <button
                       type="button"
                       onClick={copyVoyageSummary}
-                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-2 py-2 text-[10px] font-bold text-ocean-dark transition hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean"
+                      className="mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-safe-50 px-3 py-2 text-xs font-extrabold text-safe-700 transition hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean"
                     >
                       <Copy size={15} />
                       Salin Info untuk WA Keluarga
                     </button>
                     <p
                       aria-live="polite"
-                      className="mt-1 min-h-3 text-[9px] text-muted"
+                      className="mt-1.5 min-h-4 text-[11px] font-semibold text-safe-700"
                     >
                       {copyMessage}
                     </p>

@@ -11,7 +11,7 @@ export const CHECKLIST_GROUPS = [
       {
         index: 1,
         label: "Es Batu",
-        description: "Isi cool box sesuai kebutuhan perjalanan.",
+        description: "Isi kotak es secukupnya supaya ikan tetap segar sampai dermaga.",
       },
       {
         index: 2,
@@ -51,8 +51,8 @@ export const CHECKLIST_GROUPS = [
       },
       {
         index: 8,
-        label: "Box Penyimpanan",
-        description: "Pastikan wadah ikan bersih dan siap digunakan.",
+        label: "Kotak Penyimpanan Ikan",
+        description: "Pastikan kotak atau fiber ikan sudah bersih dan siap dipakai.",
       },
       {
         index: 9,

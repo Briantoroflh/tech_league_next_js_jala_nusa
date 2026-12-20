@@ -1,14 +1,18 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import {
   Anchor,
+  ArrowRight,
   Check,
   CheckCircle2,
   CircleAlert,
   ClipboardCheck,
+  RotateCcw,
   Utensils,
 } from "lucide-react";
-import { Card, CardTitle } from "@/client/components/card";
+import { Card } from "@/client/components/card";
 import Header from "@/client/components/header";
 import HeaderTitle from "@/client/components/header-title";
 import { useChecklist } from "@/client/checklist-provider";
@@ -19,13 +23,16 @@ const groupIcons = {
   fishing: Anchor,
 } as const;
 
+type FilterMode = "all" | "pending" | "ready";
+
 const totalItems = CHECKLIST_GROUPS.reduce(
   (total, group) => total + group.items.length,
   0,
 );
 
 export default function SuppliesChecklistClient() {
-  const { checkedItems, toggleItem, markAllReady } = useChecklist();
+  const { checkedItems, toggleItem, markAllReady, resetChecklist } = useChecklist();
+  const [filter, setFilter] = useState<FilterMode>("all");
 
   const completedItems = checkedItems.filter(Boolean).length;
   const remainingItems = totalItems - completedItems;
@@ -38,96 +45,177 @@ export default function SuppliesChecklistClient() {
         <HeaderTitle
           icon={<ClipboardCheck size={26} strokeWidth={2} />}
           title="Checklist Bekal"
-          subtitle="Siapkan bekal dan alat tangkap sebelum kapal berangkat."
+          subtitle="Cek semua bekal dan alat tangkap sebelum kapal lepas tali."
         />
       </Header>
-      <main className="mx-auto w-full max-w-400 space-y-3 p-3 sm:p-4">
+
+      <main className="mx-auto w-full max-w-360 space-y-5 p-4 sm:p-6">
         <section
-          className="grid gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]"
+          className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(290px,0.85fr)]"
           aria-label="Ringkasan checklist"
         >
-          <Card className="p-4 sm:p-5">
-            <CardTitle icon={<ClipboardCheck size={21} />}>
-              Persiapan sebelum berangkat
-            </CardTitle>
-            <p className="mb-4 text-sm text-muted">
-              Periksa setiap perlengkapan dan tandai yang sudah siap.
-            </p>
-            <div className="mb-2 flex items-end justify-between gap-3">
-              <p className="text-sm font-bold text-ink">
-                {completedItems} dari {totalItems} item siap
-              </p>
-              <p className="text-sm font-extrabold text-ocean-dark">
-                {progress}%
+          <Card className="flex flex-col justify-between p-4 sm:p-6">
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 text-navy-700">
+                    <ClipboardCheck size={20} aria-hidden="true" />
+                  </span>
+                  <h2 className="text-base font-extrabold leading-tight text-slate-900 sm:text-lg">
+                    Persiapan Berangkat
+                  </h2>
+                </div>
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-navy-50 px-2.5 py-1 text-xs font-extrabold text-navy-800 tabular-nums">
+                  {progress}% Siap
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                Ketuk setiap barang di bawah ini saat sudah masuk ke atas kapal.
               </p>
             </div>
-            <div
-              className="h-2.5 overflow-hidden rounded-full bg-slate-100"
-              role="progressbar"
-              aria-label="Progres checklist bekal"
-              aria-valuemin={0}
-              aria-valuemax={totalItems}
-              aria-valuenow={completedItems}
-            >
+
+            <div className="mt-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-extrabold text-ink sm:text-sm">
+                  {completedItems} dari {totalItems} barang siap
+                </p>
+                {remainingItems > 0 ? (
+                  <p className="shrink-0 whitespace-nowrap text-xs font-bold text-amber-700">
+                    Kurang {remainingItems}
+                  </p>
+                ) : (
+                  <p className="shrink-0 whitespace-nowrap text-xs font-bold text-safe-700">
+                    Lengkap!
+                  </p>
+                )}
+              </div>
               <div
-                className="h-full rounded-full bg-emerald-500 transition-[width]"
-                style={{ width: `${progress}%` }}
-              />
+                className="h-3 overflow-hidden rounded-full bg-slate-100"
+                role="progressbar"
+                aria-label="Progres checklist bekal"
+                aria-valuemin={0}
+                aria-valuemax={totalItems}
+                aria-valuenow={completedItems}
+              >
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    allReady ? "bg-safe-700" : "bg-safe-500"
+                  }`}
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+
+              {/* Filter & Tombol Cepat */}
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div
+                  className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 sm:inline-flex sm:w-auto"
+                  role="group"
+                  aria-label="Filter daftar bekal"
+                >
+                  {(
+                    [
+                      { id: "all", label: `Semua (${totalItems})` },
+                      { id: "pending", label: `Belum (${remainingItems})` },
+                      { id: "ready", label: `Siap (${completedItems})` },
+                    ] as const
+                  ).map((opt) => {
+                    const active = filter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setFilter(opt.id)}
+                        className={`min-h-9 rounded-xl px-2 py-1.5 text-[11px] font-bold transition sm:px-3 sm:text-xs ${
+                          active
+                            ? "bg-white text-navy-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {completedItems > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetChecklist}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                  >
+                    <RotateCcw size={13} aria-hidden="true" />
+                    Ulangi dari nol
+                  </button>
+                )}
+              </div>
             </div>
           </Card>
 
           <aside
-            className={`flex flex-col justify-between gap-4 rounded-xl border p-4 sm:p-5 ${
+            className={`flex flex-col justify-between gap-4 rounded-3xl border p-5 shadow-sm sm:p-6 ${
               allReady
-                ? "border-emerald-200 bg-emerald-50 text-emerald-950"
-                : "border-blue-200 bg-ocean-dark text-white"
+                ? "border-emerald-200 bg-safe-50 text-emerald-950"
+                : "border-navy-800/30 bg-linear-to-br from-[#162f70] to-[#0f2152] text-white"
             }`}
             role="status"
             aria-live="polite"
           >
             <div className="flex items-start gap-3">
               <span
-                className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                className={`grid size-11 shrink-0 place-items-center rounded-2xl ${
                   allReady
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-amber-400/15 text-amber-200"
+                    ? "bg-emerald-100 text-safe-700"
+                    : "bg-amber-400/20 text-amber-200"
                 }`}
               >
                 {allReady ? (
-                  <CheckCircle2 size={22} />
+                  <CheckCircle2 size={24} aria-hidden="true" />
                 ) : (
-                  <CircleAlert size={22} />
+                  <CircleAlert size={24} aria-hidden="true" />
                 )}
               </span>
-              <div>
-                <h2 className="font-extrabold">
-                  {allReady ? "Semua perlengkapan siap" : "Masih perlu diperiksa"}
+              <div className="min-w-0">
+                <h2 className="text-base font-extrabold leading-snug">
+                  {allReady
+                    ? "Semua Barang Sudah Siap!"
+                    : "Masih Ada Barang Belum Dicek"}
                 </h2>
                 <p
-                  className={`mt-1 text-sm ${
-                    allReady ? "text-emerald-800" : "text-blue-100"
+                  className={`mt-1 text-sm leading-relaxed ${
+                    allReady ? "text-emerald-800" : "text-sky-100/90"
                   }`}
                 >
                   {allReady
-                    ? "Checklist lengkap. Anda siap melaut."
-                    : `${remainingItems} item belum ditandai siap.`}
+                    ? "Bekal dan alat tangkap sudah lengkap. Kapal siap merencanakan keberangkatan."
+                    : `Tinggal ${remainingItems} barang lagi yang belum ditandai siap di atas kapal.`}
                 </p>
               </div>
             </div>
-            {!allReady && (
+
+            {allReady ? (
+              <Link
+                href="/perencana"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#ff6d00] px-4 py-3 text-sm font-extrabold text-[#0e1636] shadow-sm transition hover:brightness-105"
+              >
+                <span>Lanjut Rencanakan Melaut</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            ) : (
               <button
                 type="button"
                 onClick={markAllReady}
-                className="min-h-10 rounded-lg bg-white px-4 py-2 text-sm font-bold text-ocean-dark transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-extrabold text-navy-900 transition hover:bg-navy-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                Tandai semua siap
+                <Check size={16} strokeWidth={2.8} aria-hidden="true" />
+                Tandai Semua Sudah Siap
               </button>
             )}
           </aside>
         </section>
 
         <section
-          className="grid gap-3 xl:grid-cols-2"
+          className="grid gap-4 xl:grid-cols-2"
           aria-label="Daftar perlengkapan"
         >
           {CHECKLIST_GROUPS.map(({ category, title, items }) => {
@@ -135,72 +223,102 @@ export default function SuppliesChecklistClient() {
             const groupCompleted = items.filter(
               ({ index }) => checkedItems[index],
             ).length;
+            const visibleItems = items.filter(({ index }) => {
+              const checked = checkedItems[index];
+              if (filter === "pending") return !checked;
+              if (filter === "ready") return checked;
+              return true;
+            });
 
             return (
               <Card key={title} className="overflow-hidden p-0!">
-                <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-                  <CardTitle icon={<Icon size={20} />}>{title}</CardTitle>
-                  <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-ocean-dark">
+                <div className="flex items-center justify-between gap-3 border-b border-line bg-slate-50/70 px-4 py-3.5 sm:px-5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid size-8 place-items-center rounded-xl bg-navy-50 text-navy-700">
+                      <Icon size={18} aria-hidden="true" />
+                    </span>
+                    <h2 className="text-base font-extrabold text-slate-900">
+                      {title}
+                    </h2>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums ${
+                      groupCompleted === items.length
+                        ? "bg-safe-50 text-safe-700"
+                        : "bg-navy-50 text-navy-800"
+                    }`}
+                  >
                     {groupCompleted}/{items.length} siap
                   </span>
                 </div>
-                <ul className="divide-y divide-slate-100 px-2 sm:px-3">
-                  {items.map(({ index, label, description }) => {
-                    const isChecked = checkedItems[index];
 
-                    return (
-                      <li key={label}>
-                        <button
-                          type="button"
-                          aria-pressed={isChecked}
-                          aria-label={`${label}: ${isChecked ? "siap" : "belum siap"}`}
-                          onClick={() => toggleItem(index)}
-                          className="flex min-h-19 w-full items-center gap-3 rounded-lg px-2 py-3 text-left transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ocean sm:px-3"
-                        >
-                          <span
-                            className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${
+                {visibleItems.length === 0 ? (
+                  <p className="px-5 py-8 text-center text-sm font-medium text-muted">
+                    {filter === "pending"
+                      ? `Semua barang di kelompok ${title} sudah siap.`
+                      : `Belum ada barang yang ditandai siap di kelompok ${title}.`}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 p-2 sm:p-3">
+                    {visibleItems.map(({ index, label, description }) => {
+                      const isChecked = checkedItems[index];
+
+                      return (
+                        <li key={label}>
+                          <button
+                            type="button"
+                            aria-pressed={isChecked}
+                            aria-label={`${label}: ${isChecked ? "siap" : "belum siap"}`}
+                            onClick={() => toggleItem(index)}
+                            className={`flex min-h-18 w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ocean ${
                               isChecked
-                                ? "bg-emerald-500 text-white"
-                                : "border-2 border-slate-300"
-                            }`}
-                            aria-hidden="true"
-                          >
-                            {isChecked && <Check size={15} strokeWidth={3} />}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-bold text-ink">
-                              {label}
-                            </span>
-                            <span className="mt-0.5 block text-xs leading-relaxed text-muted">
-                              {description}
-                            </span>
-                          </span>
-                          <span
-                            className={`hidden shrink-0 rounded-full px-2 py-1 text-[10px] font-bold sm:inline ${
-                              isChecked
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-amber-50 text-amber-800"
+                                ? "bg-safe-50/45 hover:bg-safe-50/75"
+                                : "hover:bg-slate-50"
                             }`}
                           >
-                            {isChecked ? "Siap" : "Perlu dicek"}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
+                            <span
+                              className={`grid size-7 shrink-0 place-items-center rounded-full transition ${
+                                isChecked
+                                  ? "bg-safe-700 text-white shadow-xs"
+                                  : "border-2 border-slate-300 bg-white"
+                              }`}
+                              aria-hidden="true"
+                            >
+                              {isChecked && <Check size={16} strokeWidth={3} />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span
+                                className={`block text-sm font-extrabold ${
+                                  isChecked
+                                    ? "text-slate-500 line-through"
+                                    : "text-ink"
+                                }`}
+                              >
+                                {label}
+                              </span>
+                              <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                                {description}
+                              </span>
+                            </span>
+                            <span
+                              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                                isChecked
+                                  ? "bg-emerald-100 text-safe-700"
+                                  : "bg-warn-50 text-amber-800"
+                              }`}
+                            >
+                              {isChecked ? "Siap" : "Belum"}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </Card>
             );
           })}
         </section>
-
-        <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs text-blue-950">
-          <ClipboardCheck size={17} className="shrink-0 text-ocean" />
-          <p>
-            Checklist ini membantu memastikan bekal dan alat tangkap sudah siap
-            sebelum kapal berangkat.
-          </p>
-        </div>
       </main>
     </div>
   );

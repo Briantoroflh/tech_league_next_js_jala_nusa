@@ -12,7 +12,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
           <ChecklistProvider>
             <Sidebar />
             <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex-1">{children}</div>
+              <div className="flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
               <MobileBottomNav />
             </div>
           </ChecklistProvider>
