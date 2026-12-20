@@ -1011,8 +1011,9 @@ export const openApiDocument = {
             properties: {
               total: { type: "integer" },
               activeRole: { $ref: "#/components/schemas/RoleCode" },
+              currentUserFullName: { type: "string" },
             },
-            required: ["total", "activeRole"],
+            required: ["total", "activeRole", "currentUserFullName"],
           },
         },
         required: ["data", "meta"],

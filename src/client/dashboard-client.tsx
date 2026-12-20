@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ShieldCheck, UserRound, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useChecklist } from "@/client/checklist-provider";
+import { useVesselSession } from "@/client/vessel-session-provider";
 import AdminPoskoDashboard from "@/client/components/dashboard/admin-posko-dashboard";
 import DashboardStats, {
   type ZoneSummaryItem,
@@ -10,7 +11,6 @@ import DashboardStats, {
 import FishermanQuickPanel from "@/client/components/dashboard/fisherman-quick-panel";
 import WeatherMapCard from "@/client/components/dashboard/weather-map-card";
 import { TideForecastCard } from "@/components/tide/tide-forecast-card";
-import { setActiveRole, useJalaNusaState } from "@/client/lib/jalanusa-store";
 import {
   demoZones,
   evaluateZone,
@@ -37,8 +37,8 @@ function getJakartaHour(): number {
 
 export default function DashboardClient() {
   const { checkedItems } = useChecklist();
-  const state = useJalaNusaState();
-  const isPetugas = state.activeRole === "petugas";
+  const { activeRole } = useVesselSession();
+  const isPetugas = activeRole === "PETUGAS_DERMAGA";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [stormMode, setStormMode] = useState(false);
   const [activeZoneId, setActiveZoneId] = useState<DemoZone["id"]>("B");
@@ -173,58 +173,6 @@ export default function DashboardClient() {
 
   return (
     <main className="mx-auto w-full max-w-360 space-y-3.5 p-3.5 sm:space-y-5 sm:p-6">
-      {/* Pemilih Mode Peran di Awal Dashboard: Nelayan (User) vs Petugas Dermaga (Admin Posko) */}
-      <section
-        aria-label="Pilih tampilan peran"
-        className="flex flex-col justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm shadow-slate-900/5 sm:flex-row sm:items-center sm:px-4 sm:py-3"
-      >
-        <div className="min-w-0">
-          <p className="truncate text-xs font-extrabold text-slate-900">
-            {isPetugas
-              ? "Mode Admin Posko (Petugas Dermaga)"
-              : `Mode Nelayan (${state.vessel.captainName.split(" ").slice(0, 2).join(" ")} · ${state.vessel.vesselName})`}
-          </p>
-          <p className="hidden text-[11.5px] text-slate-500 sm:block">
-            {isPetugas
-              ? "Pantau semua kapal, konfirmasi kepulangan, dan cek laporan Telegram."
-              : "Cek ombak aman, perkiraan untung, dan rencanakan melaut hari ini."}
-          </p>
-        </div>
-
-        <div
-          role="group"
-          aria-label="Ganti mode dashboard"
-          className="grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:inline-flex"
-        >
-          <button
-            type="button"
-            aria-pressed={!isPetugas}
-            onClick={() => setActiveRole("nakhoda")}
-            className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-              !isPetugas
-                ? "bg-white text-navy-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <UserRound className="size-3.5 shrink-0" aria-hidden />
-            <span>Nelayan (User)</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={isPetugas}
-            onClick={() => setActiveRole("petugas")}
-            className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-              isPetugas
-                ? "bg-navy-800 text-white shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
-            <span>Posko (Admin)</span>
-          </button>
-        </div>
-      </section>
-
       {isPetugas ? (
         <AdminPoskoDashboard
           evaluations={evaluations}

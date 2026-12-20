@@ -4,16 +4,29 @@ import { Clock3 } from "lucide-react";
 import Header from "@/client/components/header";
 import HeaderTitle from "@/client/components/header-title";
 import { CelestialPhaseIcon } from "@/client/components/celestial-phase-icon";
-import { useWorkspaceTime } from "@/client/workspace-time-provider";
+import { useVesselSession } from "@/client/vessel-session-provider";
+import { useWorkspaceTime, type DayPhase } from "@/client/workspace-time-provider";
+
+const GREETING_PREFIX: Record<DayPhase, string> = {
+  pagi: "Selamat Pagi",
+  siang: "Selamat Siang",
+  sore: "Selamat Sore",
+  malam: "Selamat Malam",
+};
 
 export default function DashboardHeaderClient() {
   const { phase, clockLabel, dateLabel, meta } = useWorkspaceTime();
+  const { currentUserFullName } = useVesselSession();
+  const displayName = currentUserFullName?.trim();
+  const greeting = displayName
+    ? `${GREETING_PREFIX[phase]}, ${displayName}!`
+    : `${GREETING_PREFIX[phase]}!`;
 
   return (
     <Header>
       <HeaderTitle
         icon={<CelestialPhaseIcon phase={phase} className="size-8" />}
-        title={meta.greeting}
+        title={greeting}
         subtitle={meta.subtitle}
       />
 

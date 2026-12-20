@@ -34,6 +34,7 @@ interface VesselSessionContextValue {
   activeVessel: VesselProfileDto | null;
   activeVesselId: number | null;
   activeRole: RoleCode;
+  currentUserFullName: string | null;
   isLoading: boolean;
   isRefreshing: boolean;
   isSwitchingRole: boolean;
@@ -84,6 +85,9 @@ export function VesselSessionProvider({ children }: { children: ReactNode }) {
   const [portOptions, setPortOptions] = useState<SelectOptionDto<number>[]>([]);
   const [activeVesselId, setActiveVesselId] = useState<number | null>(null);
   const [activeRole, setActiveRole] = useState<RoleCode>("NELAYAN");
+  const [currentUserFullName, setCurrentUserFullName] = useState<string | null>(
+    null,
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSwitchingRole, setIsSwitchingRole] = useState(false);
@@ -110,6 +114,7 @@ export function VesselSessionProvider({ children }: { children: ReactNode }) {
         const response = await listVessels(params);
         setVessels(response.data);
         setActiveRole(response.meta.activeRole);
+        setCurrentUserFullName(response.meta.currentUserFullName);
         setStoreActiveRole(mapRoleToStore(response.meta.activeRole));
 
         setActiveVesselId((currentId) => {
@@ -165,6 +170,7 @@ export function VesselSessionProvider({ children }: { children: ReactNode }) {
         setPorts(portList);
         setPortOptions(portOptionList);
         setActiveRole(vesselRes.meta.activeRole);
+        setCurrentUserFullName(vesselRes.meta.currentUserFullName);
         setStoreActiveRole(mapRoleToStore(vesselRes.meta.activeRole));
 
         const primaryVessel = vesselRes.data[0] ?? null;
@@ -268,6 +274,7 @@ export function VesselSessionProvider({ children }: { children: ReactNode }) {
       activeVessel,
       activeVesselId: activeVessel?.vesselId ?? null,
       activeRole,
+      currentUserFullName,
       isLoading,
       isRefreshing,
       isSwitchingRole,
@@ -285,6 +292,7 @@ export function VesselSessionProvider({ children }: { children: ReactNode }) {
       portOptions,
       activeVessel,
       activeRole,
+      currentUserFullName,
       isLoading,
       isRefreshing,
       isSwitchingRole,

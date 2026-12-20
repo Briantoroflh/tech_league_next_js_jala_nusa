@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bell, CheckCircle2, ClipboardCheck, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Bell, CheckCircle2, ClipboardCheck, LogOut, X } from "lucide-react";
+import { signOut } from "@/client/auth-client";
 import { JalaNusaLogo } from "@/client/components/brand/jalanusa-logo";
 
 const SAMPLE_NOTIFS = [
@@ -25,9 +27,22 @@ const SAMPLE_NOTIFS = [
 ] as const;
 
 export default function Header({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [notifOpen, setNotifOpen] = useState(false);
   const [unread, setUnread] = useState(2);
+  const [signingOut, setSigningOut] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      router.replace("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -141,6 +156,18 @@ export default function Header({ children }: { children: ReactNode }) {
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => void handleSignOut()}
+          disabled={signingOut}
+          title="Keluar dari akun"
+          aria-label="Keluar dari akun"
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/95 transition hover:bg-rose-600/80 disabled:opacity-60 sm:min-h-9 sm:px-3 sm:text-xs"
+        >
+          <LogOut size={14} aria-hidden="true" />
+          <span className="hidden sm:inline">{signingOut ? "Keluar..." : "Keluar"}</span>
+        </button>
 
         <Link
           href="/profil-kapal"

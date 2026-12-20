@@ -32,6 +32,7 @@ export interface VesselListResponseDto {
   meta: {
     total: number;
     activeRole: RoleCode;
+    currentUserFullName: string;
   };
 }
 

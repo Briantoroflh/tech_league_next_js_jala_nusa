@@ -102,6 +102,7 @@ export class VesselService implements VesselModuleContract {
       meta: {
         total: data.length,
         activeRole,
+        currentUserFullName: currentUser.fullName,
       },
     };
   }
