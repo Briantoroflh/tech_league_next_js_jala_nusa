@@ -1,66 +1,220 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, CloudSun, Fish, Ship } from "lucide-react";
-import { Card, CardTitle } from "@/components/card";
+import { ArrowRight, CheckCheck, CloudSun, Fish, Ship } from "lucide-react";
 
-const notifications = [
-  {
-    time: "07:20",
-    message: "Harga ikan Tongkol naik 8% di TPI Muara Baru",
-    category: "Info",
-    tone: "bg-orange-100 text-orange-700",
-    dot: "bg-amber-400 ring-amber-100",
-    Icon: Fish,
-  },
-  {
-    time: "06:45",
-    message: "Peringatan cuaca: gelombang mulai meningkat di Zona C",
-    category: "Cuaca",
-    tone: "bg-blue-100 text-blue-700",
-    dot: "bg-blue-500 ring-blue-100",
-    Icon: CloudSun,
-  },
-  {
-    time: "Kemarin",
-    message: "KM Mina Jaya telah kembali dengan selamat",
-    category: "Selesai",
-    tone: "bg-emerald-100 text-emerald-700",
-    dot: "bg-emerald-500 ring-emerald-100",
-    Icon: Ship,
-  },
-];
+type NotifFilter = "semua" | "harga" | "cuaca";
 
-export default function NotificationsPanel() {
+interface NotificationsPanelProps {
+  stormMode?: boolean;
+  tripCheckedIn?: boolean;
+}
+
+export default function NotificationsPanel({
+  stormMode = false,
+  tripCheckedIn = false,
+}: NotificationsPanelProps) {
+  const [filter, setFilter] = useState<NotifFilter>("semua");
+  const [readIds, setReadIds] = useState<string[]>(["ship-1"]);
+  const [expandedId, setExpandedId] = useState<string>("fish-1");
+
+  const items = [
+    ...(tripCheckedIn
+      ? [
+          {
+            id: "checkin-now",
+            group: "cuaca" as const,
+            time: "Baru saja",
+            title: "KM Bahari 02 dilaporkan tiba selamat di Dermaga Pelabuhanratu",
+            tip: "Posko menerima kabar pulang Anda. Alarm telat pulang otomatis dimatikan.",
+            badge: "Posko",
+            badgeTone: "bg-safe-50 text-safe-700",
+            Icon: Ship,
+          },
+        ]
+      : []),
+    ...(stormMode
+      ? [
+          {
+            id: "storm-now",
+            group: "cuaca" as const,
+            time: "Peringatan",
+            title: "Ombak Zona C naik ke 2,3 m — rute otomatis diblokir AI",
+            tip: "Gunakan Zona A (0,9 m) di pesisir terdekat agar perjalanan tetap aman.",
+            badge: "Bahaya",
+            badgeTone: "bg-danger-50 text-danger-500",
+            Icon: CloudSun,
+          },
+        ]
+      : []),
+    {
+      id: "fish-1",
+      group: "harga" as const,
+      time: "07:20 WIB",
+      title: "Harga Tongkol naik 8% di TPI Pelabuhanratu (Rp 28.750/kg)",
+      tip: "Zona B punya potensi Tongkol & Cakalang tertinggi untuk trip hari ini.",
+      badge: "Harga Naik",
+      badgeTone: "bg-warn-50 text-amber-800",
+      Icon: Fish,
+    },
+    {
+      id: "weather-1",
+      group: "cuaca" as const,
+      time: "06:45 WIB",
+      title: "Ombak Zona C mulai tinggi (1,9 m), Zona A & B tetap aman",
+      tip: "Untuk kapal kecil hingga sedang, hindari area karang luar di Zona C.",
+      badge: "Cuaca",
+      badgeTone: "bg-navy-50 text-navy-700",
+      Icon: CloudSun,
+    },
+    {
+      id: "ship-1",
+      group: "cuaca" as const,
+      time: "Kemarin",
+      title: "KM Mina Jaya sudah kembali bersandar dengan selamat",
+      tip: "Catatan Posko: kapal check-in tepat waktu via Telegram Dermaga.",
+      badge: "Selesai",
+      badgeTone: "bg-safe-50 text-safe-700",
+      Icon: Ship,
+    },
+  ];
+
+  const visibleItems = items.filter(
+    (item) => filter === "semua" || item.group === filter,
+  );
+  const unreadCount = items.filter((item) => !readIds.includes(item.id)).length;
+
+  const markRead = (id: string) => {
+    setReadIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setExpandedId((prev) => (prev === id ? "" : id));
+  };
+
   return (
-    <Card className="min-w-0">
-      <CardTitle
-        icon={<Bell size={20} />}
-        aside={
-          <Link
-            href="/pelayaran"
-            className="flex items-center gap-1 text-[10px] font-bold text-ocean transition hover:text-ocean-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean"
-          >
-            Lihat Semua <ArrowRight size={12} />
-          </Link>
-        }
-      >
-        Notifikasi Terbaru
-      </CardTitle>
+    <section
+      aria-labelledby="news-card-title"
+      className="flex min-w-0 flex-col rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
+            Informasi Terkini
+          </p>
+          <h2 id="news-card-title" className="mt-0.5 text-base font-extrabold text-slate-900 sm:text-lg">
+            Kabar TPI &amp; Cuaca
+          </h2>
+        </div>
 
-      <ol className="relative ml-2 border-l-2 border-blue-100">
-        {notifications.map(({ time, message, category, tone, dot, Icon }) => (
-          <li key={time} className="relative grid grid-cols-[48px_minmax(0,1fr)_auto] items-start gap-2 pb-3 pl-4 last:pb-0">
-            <span className={`absolute -left-1.75 top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ring-2 ${dot}`} />
-            <time className="text-[9px] font-semibold text-ocean-dark">{time}</time>
-            <p className="flex items-start gap-1.5 text-[10px] font-medium leading-tight text-ink">
-              <Icon size={13} className="mt-0.5 shrink-0 text-ocean" />
-              {message}
-            </p>
-            <span className={`rounded-full px-1.5 py-0.5 text-[8px] font-bold ${tone}`}>
-              {category}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </Card>
+        <div className="flex items-center gap-2">
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setReadIds(items.map((item) => item.id))}
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
+            >
+              <CheckCheck className="size-3.5 text-safe-700" aria-hidden="true" />
+              Tandai dibaca
+            </button>
+          )}
+          <Link
+            href="/riwayat"
+            className="inline-flex items-center gap-1 text-xs font-bold text-navy-700 hover:underline"
+          >
+            Riwayat <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+
+      {/* Segmented Tabs Rapi */}
+      <div
+        role="tablist"
+        aria-label="Saring kabar TPI dan cuaca"
+        className="mt-3 inline-flex self-start rounded-xl bg-slate-100 p-1"
+      >
+        {(
+          [
+            { id: "semua", label: "Semua" },
+            { id: "harga", label: "Harga Ikan" },
+            { id: "cuaca", label: "Cuaca" },
+          ] as const
+        ).map((tab) => {
+          const active = filter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setFilter(tab.id)}
+              className={`relative rounded-lg px-3 py-1 text-xs font-bold transition ${
+                active
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              {tab.label}
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-2.5 bottom-0.5 border-b-2 border-navy-700"
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Daftar Bersih Ringkas */}
+      <ul className="mt-2 divide-y divide-slate-100">
+        {visibleItems.slice(0, 3).map(({ id, time, title, tip, badge, badgeTone, Icon }) => {
+          const isRead = readIds.includes(id);
+          const isOpen = expandedId === id;
+
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => markRead(id)}
+                className="w-full py-2.5 text-left transition hover:bg-slate-50/70"
+              >
+                <div className="flex items-start gap-2.5">
+                  <span
+                    className={`grid size-7 shrink-0 place-items-center rounded-lg ${
+                      isRead ? "bg-slate-100 text-slate-500" : "bg-navy-50 text-navy-700"
+                    }`}
+                  >
+                    <Icon className="size-3.5" aria-hidden="true" />
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        {time}
+                      </span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeTone}`}>
+                        {badge}
+                      </span>
+                    </div>
+                    <p
+                      className={`mt-0.5 text-xs leading-snug ${
+                        isRead ? "font-medium text-slate-700" : "font-bold text-slate-900"
+                      }`}
+                    >
+                      {title}
+                    </p>
+                    {isOpen && (
+                      <p className="jn-anim-enter mt-1.5 rounded-xl bg-slate-50 px-2.5 py-1.5 text-xs leading-relaxed text-slate-600">
+                        {tip}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

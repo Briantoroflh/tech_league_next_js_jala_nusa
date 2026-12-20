@@ -155,7 +155,7 @@ export function PlannerWorkspace() {
         const data = (await res.json()) as { current?: { wave_height?: number } };
         const h = data.current?.wave_height;
         if (typeof h === "number") {
-          setLiveWaveNote(`Open-Meteo live Teluk Timur: ${formatWave(h)}`);
+          setLiveWaveNote(`Data cuaca laut terbaru Teluk Timur: ombak ${formatWave(h)}`);
         }
       }
     } catch {
@@ -207,8 +207,8 @@ export function PlannerWorkspace() {
     {
       id: "sync",
       toolName: "sync_fish_market_data()",
-      title: "Auto-Sync Harga TPI & Musim",
-      detail: `Sinkron harga ${active.zone.fish.join(" & ")} (${formatRupiah(active.zone.tpiPricePerKg)}/kg) tanpa input admin manual.`,
+      title: "Cek Harga Ikan di TPI",
+      detail: `Cek harga terbaru ${active.zone.fish.join(" & ")} (${formatRupiah(active.zone.tpiPricePerKg)}/kg) otomatis.`,
       status:
         agentPhase === 0 ? "idle" : agentPhase === 1 ? "processing" : "done",
       timestamp: agentPhase >= 2 ? traceTimes.sync : undefined,
@@ -216,9 +216,9 @@ export function PlannerWorkspace() {
     {
       id: "meteo",
       toolName: "get_marine_weather(zones)",
-      title: stormMode ? "Cek Ombak & Simulasi Badai" : "Cek Cuaca Open-Meteo Marine",
+      title: stormMode ? "Cek Ombak & Simulasi Ombak Besar" : "Cek Ombak & Angin Laut",
       detail: stormMode
-        ? "Zona C terdeteksi 2,3 m (BAHAYA) → otomatis dihindari AI. Zona aman diprioritaskan."
+        ? "Zona C terdeteksi 2,3 m (bahaya) → otomatis dilewati. Zona aman diutamakan."
         : liveWaveNote ??
           `${active.zone.code}: ombak ${formatWave(active.result.waveM)}, angin ${active.result.windKnot} knot.`,
       status:
@@ -235,7 +235,7 @@ export function PlannerWorkspace() {
       id: "profit",
       toolName: "calculate_trip_profit(fuel, ice, zone)",
       title: "Hitung Jangkauan & Untung Bersih",
-      detail: `Radius ${active.result.maxRadiusKm} km (${fuelLiters} L) · estimasi bersih ${formatRupiah(active.result.netProfit)}.`,
+      detail: `Jarak aman ${active.result.maxRadiusKm} km (${fuelLiters} L) · perkiraan bersih ${formatRupiah(active.result.netProfit)}.`,
       status:
         agentPhase < 3 ? "idle" : agentPhase === 3 ? "processing" : "done",
       timestamp: agentPhase >= 4 ? traceTimes.profit : undefined,
@@ -243,11 +243,11 @@ export function PlannerWorkspace() {
     {
       id: "hitl",
       toolName: "await_captain_approval()",
-      title: "Gerbang Persetujuan Nakhoda (HITL)",
+      title: "Tunggu Izin Nakhoda",
       detail:
         agentPhase === 5
-          ? `Disetujui ${isPetugas ? "melalui pendampingan Petugas Dermaga" : "oleh Nakhoda"}.`
-          : "AI berhenti sebelum menyimpan jadwal & mengirim pesan ke Posko.",
+          ? `Sudah disetujui ${isPetugas ? "dengan bantuan Petugas Dermaga" : "oleh Nakhoda"}.`
+          : "Sistem menunggu Anda setuju sebelum simpan jadwal & kirim kabar ke Posko.",
       status:
         agentPhase < 4
           ? "idle"
@@ -259,22 +259,22 @@ export function PlannerWorkspace() {
     {
       id: "save",
       toolName: "save_trip_and_checklist(plan)",
-      title: "Simpan Jadwal & Ceklis Bekal",
+      title: "Simpan Jadwal & Daftar Bekal",
       detail:
         agentPhase === 5
-          ? `Rencana ${active.zone.code} & 7 item ceklis siap di halaman Pelayaran.`
-          : "Menunggu tombol Setujui Rencana Melaut.",
+          ? `Rencana ${active.zone.code} & 7 item bekal sudah siap di halaman Pelayaran.`
+          : "Aktif setelah Anda tekan tombol Setujui Rencana.",
       status: agentPhase === 5 ? "done" : "idle",
       timestamp: agentPhase === 5 ? traceTimes.db : undefined,
     },
     {
       id: "tg",
       toolName: "send_posko_telegram(trip_id, 'BERANGKAT')",
-      title: "Lapor Grup Posko Telegram",
+      title: "Kirim Kabar ke Posko Telegram",
       detail:
         agentPhase === 5
-          ? `Laporan keberangkatan ${state.vessel.vesselName} terkirim ke Posko ${state.vessel.homePort}.`
-          : "Menunggu persetujuan manusia.",
+          ? `Kabar keberangkatan ${state.vessel.vesselName} sudah dikirim ke Posko ${state.vessel.homePort}.`
+          : "Aktif setelah rencana disetujui.",
       status: agentPhase === 5 ? "done" : "idle",
       timestamp: agentPhase === 5 ? traceTimes.telegram : undefined,
     },
@@ -283,7 +283,7 @@ export function PlannerWorkspace() {
   const telegramPreviewText = `[LAPORAN KEBERANGKATAN - JALANUSA] ${state.vessel.vesselName} (${state.vessel.captainName}) menuju ${active.zone.code} (${active.zone.name}) — Target: ${active.zone.fish.join(" & ")}. Cuaca: Ombak ${formatWave(active.result.waveM)} (${WAVE_BADGE[active.result.waveStatus].label.toUpperCase()}). Berangkat ${departure} WIB | Estimasi Pulang ${returnEta} WIB.`;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-8 sm:py-7 lg:px-12">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-4 sm:px-6 sm:py-6 xl:px-8">
       {/* Banner Ringkas Peran + Tombol Simulasi Demo Juri */}
       <div className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-navy-100 bg-white px-4 py-3.5 shadow-xs sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
@@ -305,7 +305,7 @@ export function PlannerWorkspace() {
             setAgentPhase(1);
           }}
           aria-pressed={stormMode}
-          className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+          className={`inline-flex min-h-10 w-full shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:w-auto ${
             stormMode
               ? "border-danger-500 bg-danger-500 text-white shadow-sm"
               : "border-amber-200 bg-warn-50 text-amber-900 hover:bg-amber-100"
@@ -313,13 +313,13 @@ export function PlannerWorkspace() {
         >
           <CloudLightning className="size-4" aria-hidden />
           {stormMode
-            ? "Simulasi Badai Zona C Aktif (Matikan)"
-            : "Demo Juri: Simulasi Badai Zona C/D"}
+            ? "Ombak Besar Aktif (Matikan)"
+            : "Coba Simulasi Ombak Besar"}
         </button>
       </div>
 
       {/* Layout Utama: Kolom Kiri (Langkah 1, 2, 3) + Kolom Kanan (Live Agent Trace) */}
-      <div className="grid gap-6 lg:grid-cols-[1.55fr_0.9fr] lg:items-start">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(290px,0.9fr)] xl:items-start">
         <div className="space-y-6">
           {/* ==============================================================
               LANGKAH 1: INPUT MODAL & PROFIL KAPAL MANDIRI
@@ -332,13 +332,13 @@ export function PlannerWorkspace() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
-                  Langkah 1 · Task Decomposition
+                  Langkah 1 · Persiapan Modal
                 </p>
                 <h1
                   id="step1-title"
                   className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl"
                 >
-                  Modal Melaut &amp; Profil Kapal Mandiri
+                  Atur Solar, Es &amp; Jam Berangkat
                 </h1>
               </div>
 
@@ -372,7 +372,7 @@ export function PlannerWorkspace() {
                   />
                 </label>
                 <label className="block text-xs font-bold text-slate-700">
-                  Mesin (PK)
+                  Tenaga Mesin (PK)
                   <input
                     type="number"
                     min={5}
@@ -387,7 +387,7 @@ export function PlannerWorkspace() {
                   />
                 </label>
                 <label className="block text-xs font-bold text-slate-700">
-                  Konsumsi Solar (L/km)
+                  Solar per km (Liter)
                   <input
                     type="number"
                     step={0.05}
@@ -541,13 +541,13 @@ export function PlannerWorkspace() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
-                  Langkah 2 · Peta Open-Meteo &amp; Auto-Sync TPI
+                  Langkah 2 · Peta Cuaca Laut &amp; Harga Ikan
                 </p>
                 <h2
                   id="step2-title"
                   className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900"
                 >
-                  Perbandingan Zona Aman &amp; Untung Bersih
+                  Pilih Zona Aman &amp; Paling Untung
                 </h2>
               </div>
               <span className="rounded-full bg-safe-50 px-3 py-1 text-xs font-bold text-safe-700">
@@ -645,7 +645,7 @@ export function PlannerWorkspace() {
                       )}
                       {result.calibrationPct !== 0 && !disabled && (
                         <p className="mt-0.5 text-[10.5px] font-semibold text-navy-600">
-                          Kalibrasi profit aktual:{" "}
+                          Disesuaikan dari hasil lalu:{" "}
                           {result.calibrationPct > 0
                             ? `+${result.calibrationPct}%`
                             : `${result.calibrationPct}%`}
@@ -668,7 +668,7 @@ export function PlannerWorkspace() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-navy-700">
-                  Langkah 3 · Gerbang Human-in-the-Loop (HITL)
+                  Langkah 3 · Cek &amp; Setujui Rencana
                 </p>
                 <h2
                   id="step3-title"
@@ -676,7 +676,7 @@ export function PlannerWorkspace() {
                 >
                   {agentPhase === 5
                     ? "Rencana Disetujui & Terkirim ke Posko"
-                    : "Persetujuan Nakhoda Sebelum Berangkat"}
+                    : "Cek Ringkasan Sebelum Berangkat"}
                 </h2>
               </div>
 

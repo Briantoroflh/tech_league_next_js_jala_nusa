@@ -119,36 +119,36 @@ export function VoyageWorkspace() {
         {
           id: "gps",
           toolName: "record_last_known_gps(trip_id, lat, lng)",
-          title: "Rekam Last Known GPS (Sinyal Pesisir)",
-          detail: `Koordinat ${trip.lastKnownGps.lat.toFixed(4)}, ${trip.lastKnownGps.lng.toFixed(4)} tersimpan (${trip.lastKnownGps.recordedAt}).`,
+          title: "Simpan Lokasi Terakhir Kapal",
+          detail: `Titik ${trip.lastKnownGps.lat.toFixed(4)}, ${trip.lastKnownGps.lng.toFixed(4)} tersimpan (${trip.lastKnownGps.recordedAt}).`,
           status: "done",
           timestamp: trip.lastKnownGps.recordedAt,
         },
         {
           id: "watchdog",
           toolName: "trigger_overdue_watchdog(trip_id)",
-          title: "Overdue Watchdog (+90 Menit Estimasi)",
+          title: "Pengingat Telat Pulang (+90 Menit)",
           detail: isAlarm
-            ? `ALARM AKTIF: Cek ulang Open-Meteo (${formatWave(trip.overdueWeather?.waveM ?? 1.9)}) & kirim link Maps ke Posko.`
-            : `Memantau jadwal pulang (${trip.returnEta}). Belum ada keterlambatan.`,
+            ? `Peringatan aktif: ombak dicek ulang (${formatWave(trip.overdueWeather?.waveM ?? 1.9)}) & tautan peta dikirim ke Posko.`
+            : `Memantau jam pulang (${trip.returnEta}). Belum ada keterlambatan.`,
           status: isAlarm ? "alarm" : "processing",
           timestamp: trip.overdueWeather?.checkedAt,
         },
         {
           id: "verify",
           toolName: "await_port_officer_verification()",
-          title: "Verifikasi Petugas Dermaga (HITL)",
+          title: "Cek oleh Petugas Dermaga",
           detail: isAlarm
-            ? "Menunggu Petugas Dermaga verifikasi kondisi di dermaga sebelum eskalasi SAR."
-            : "Aktif hanya bila alarm keterlambatan berbunyi.",
+            ? "Menunggu petugas dermaga memastikan kondisi kapal sebelum minta bantuan tim SAR."
+            : "Aktif hanya jika kapal telat pulang.",
           status: isAlarm ? "waiting_hitl" : "idle",
         },
         {
           id: "checkin",
           toolName: "complete_trip_and_learn(trip_id, profit)",
-          title: "Check-In Pulang & Self-Updating Profit",
+          title: "Lapor Pulang & Catat Hasil Asli",
           detail:
-            "Geser slider Check-In untuk tutup Watchdog, kirim kabar selamat & kalibrasi zona.",
+            "Geser tombol Lapor Pulang saat kapal bersandar agar posko tahu Anda sudah selamat.",
           status: "idle",
         },
       ]
@@ -156,37 +156,37 @@ export function VoyageWorkspace() {
         {
           id: "gps",
           toolName: "record_last_known_gps(trip_id, lat, lng)",
-          title: "Rekam Last Known GPS",
-          detail: "Koordinat terakhir diarsipkan bersama data pelayaran.",
+          title: "Simpan Lokasi Terakhir Kapal",
+          detail: "Titik lokasi terakhir ikut tersimpan di arsip perjalanan.",
           status: "done",
         },
         {
           id: "watchdog",
           toolName: "trigger_overdue_watchdog(trip_id)",
-          title: "Overdue Watchdog",
-          detail: "Status Watchdog ditutup aman karena kapal sudah bersandar.",
+          title: "Pengingat Telat Pulang",
+          detail: "Pengingat otomatis dimatikan karena kapal sudah bersandar aman.",
           status: "done",
         },
         {
           id: "checkin",
           toolName: "complete_trip_and_learn(trip_id, profit)",
-          title: "Check-In & Self-Updating Profit",
-          detail: `Kalibrasi estimasi zona selesai diperbarui dari hasil aktual lapangan.`,
+          title: "Lapor Pulang & Catat Hasil Asli",
+          detail: "Perkiraan untung berikutnya sudah disesuaikan dari hasil melaut Anda.",
           status: "done",
           timestamp: state.history[0]?.checkedInAt,
         },
         {
           id: "tg-pulang",
           toolName: "send_posko_telegram(trip_id, 'PULANG')",
-          title: "Konfirmasi Selamat ke Telegram",
-          detail: "Pesan [KAPAL KEMBALI SELAMAT] terkirim ke Grup Posko Dermaga.",
+          title: "Kirim Kabar Selamat ke Posko",
+          detail: "Pesan [KAPAL KEMBALI SELAMAT] sudah dikirim ke Grup Posko Dermaga.",
           status: "done",
           timestamp: state.telegramLogs[0]?.timestamp,
         },
       ];
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-8 sm:py-7 lg:px-12">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-4 sm:px-6 sm:py-6 xl:px-8">
       {/* Bar Info Peran & Reset Demo */}
       <div className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-navy-100 bg-white px-4 py-3.5 shadow-xs sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
@@ -201,15 +201,15 @@ export function VoyageWorkspace() {
           >
             <Anchor className="size-3.5" aria-hidden />
             {isAlarm
-              ? "ALARM WATCHDOG AKTIF"
+              ? "Peringatan: Kapal Telat Pulang"
               : trip
-                ? `Berlayar · ${trip.vesselName}`
+                ? `Sedang Melaut · ${trip.vesselName}`
                 : "Semua Kapal Bersandar Aman"}
           </span>
           <span className="text-slate-500">
             {isPetugas
-              ? "Mode Petugas Dermaga: verifikasi alarm & bantu Check-In kapal."
-              : "Mode Nakhoda: pantau GPS terakhir, ceklis bekal & geser Check-In saat tiba."}
+              ? "Mode Petugas Dermaga: bantu cek kabar kapal & catat kepulangan."
+              : "Mode Nakhoda: pantau lokasi terakhir, cek bekal & geser tombol saat tiba."}
           </span>
         </div>
 
@@ -222,11 +222,11 @@ export function VoyageWorkspace() {
           className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-navy-50 hover:text-navy-800"
         >
           <RotateCcw className="size-3.5" aria-hidden />
-          Reset Simulasi Demo
+          Ulangi Contoh
         </button>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.55fr_0.9fr] lg:items-start">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(290px,0.9fr)] xl:items-start">
         <div className="space-y-6">
           {/* ==============================================================
               1. KARTU PELAYARAN AKTIF (GPS + WATCHDOG + SLIDER CHECK-IN)
@@ -261,7 +261,7 @@ export function VoyageWorkspace() {
                     type="button"
                     onClick={triggerOverdueWatchdog}
                     disabled={isAlarm}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
+                    className={`inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-bold transition sm:w-auto ${
                       isAlarm
                         ? "bg-danger-50 text-danger-500"
                         : "border border-red-200 bg-danger-50 text-danger-500 shadow-xs hover:bg-red-100 active:scale-95"
@@ -269,8 +269,8 @@ export function VoyageWorkspace() {
                   >
                     <ShieldAlert className="size-4" aria-hidden />
                     {isAlarm
-                      ? "Alarm Watchdog Terpicu"
-                      : "Demo Juri: Simulasi Kapal Terlambat Pulang"}
+                      ? "Peringatan Telat Aktif"
+                      : "Coba Simulasi Telat Pulang"}
                   </button>
                 </div>
 
@@ -287,13 +287,13 @@ export function VoyageWorkspace() {
                           [PERINGATAN TERLAMBAT PULANG] Lewat 90 menit dari {trip.returnEta}
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-red-800">
-                          Cek ombak ulang Open-Meteo ({trip.overdueWeather?.checkedAt}): ombak di{" "}
-                          {trip.zoneCode} meningkat ke{" "}
+                          Hasil cek ombak terbaru ({trip.overdueWeather?.checkedAt}): ombak di{" "}
+                          {trip.zoneCode} naik menjadi{" "}
                           <strong>
                             {formatWave(trip.overdueWeather?.waveM ?? 1.9)} (Angin{" "}
                             {trip.overdueWeather?.windKnot ?? 18} knot)
                           </strong>
-                          . Notifikasi + link Google Maps sudah masuk Grup Posko Telegram.
+                          . Pesan &amp; tautan Google Maps sudah masuk Grup Posko Telegram.
                         </p>
 
                         <div className="mt-3 flex flex-wrap gap-2">
@@ -314,8 +314,8 @@ export function VoyageWorkspace() {
                             className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3.5 py-2 text-xs font-bold text-danger-500 hover:bg-red-50"
                           >
                             {sarNoted
-                              ? "✓ Koordinat GPS Siap Diteruskan ke Tim SAR"
-                              : "Tandai Perlu Koordinasi / Eskalasi SAR"}
+                              ? "✓ Titik Lokasi Siap Dikirim ke Tim SAR"
+                              : "Minta Bantuan / Hubungi Tim SAR"}
                           </button>
                         </div>
                       </div>
@@ -331,37 +331,37 @@ export function VoyageWorkspace() {
                     </span>
                     <div className="text-xs sm:text-sm">
                       <p className="font-extrabold text-slate-900">
-                        Last Known GPS: {trip.lastKnownGps.lat.toFixed(4)},{" "}
+                        Lokasi Terakhir: {trip.lastKnownGps.lat.toFixed(4)},{" "}
                         {trip.lastKnownGps.lng.toFixed(4)}
                       </p>
                       <p className="text-xs text-slate-600">
-                        Sinyal terakhir {trip.lastKnownGps.recordedAt} (
+                        Terakhir tercatat {trip.lastKnownGps.recordedAt} (
                         {trip.lastKnownGps.source === "browser"
-                          ? "HTML5 Geolocation HP"
-                          : "Sinyal pesisir radius 5–15 km"}
+                          ? "GPS langsung dari HP"
+                          : "Sinyal pesisir sekitar 5–15 km"}
                         )
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                     <button
                       type="button"
                       onClick={handleRecordGps}
                       disabled={locating}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-2 text-xs font-bold text-navy-800 transition hover:bg-navy-50"
+                      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-navy-200 bg-white px-2.5 py-2 text-xs font-bold text-navy-800 transition hover:bg-navy-50 sm:px-3"
                     >
-                      <LocateFixed className="size-3.5" aria-hidden />
-                      {locating ? "Merekam..." : "Rekam GPS HP"}
+                      <LocateFixed className="size-3.5 shrink-0" aria-hidden />
+                      <span className="truncate">{locating ? "Mencari..." : "Lokasi HP"}</span>
                     </button>
                     <a
                       href={`https://maps.google.com/?q=${trip.lastKnownGps.lat.toFixed(4)},${trip.lastKnownGps.lng.toFixed(4)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-navy-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-navy-800"
+                      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-navy-700 px-2.5 py-2 text-xs font-bold text-white transition hover:bg-navy-800 sm:px-3"
                     >
-                      <span>Buka Google Maps</span>
-                      <ExternalLink className="size-3.5" aria-hidden />
+                      <span className="truncate">Google Maps</span>
+                      <ExternalLink className="size-3.5 shrink-0" aria-hidden />
                     </a>
                   </div>
                 </div>
@@ -371,10 +371,10 @@ export function VoyageWorkspace() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-extrabold uppercase tracking-wider text-safe-700">
-                        Pasca-Sandar · Self-Updating AI
+                        Sudah Sampai Dermaga
                       </p>
                       <h2 className="mt-0.5 text-base font-extrabold text-slate-900">
-                        Check-In Selesai Melaut &amp; Catat Profit Aktual
+                        Lapor Pulang &amp; Catat Hasil Bersih
                       </h2>
                     </div>
                     <span className="text-xs font-semibold text-slate-600">
@@ -428,8 +428,8 @@ export function VoyageWorkspace() {
                       <span className="pointer-events-none relative z-10 flex w-full items-center justify-center gap-1.5 pl-10 text-xs font-extrabold text-safe-700 sm:text-sm">
                         <span>
                           {sliderVal > 60
-                            ? "Lepaskan di ujung kanan untuk Check-In!"
-                            : "Geser Slider: Check-In Selesai Melaut"}
+                            ? "Lepaskan di kanan untuk Lapor Pulang!"
+                            : "Geser ke Kanan: Lapor Sudah Pulang"}
                         </span>
                         <ChevronRight className="size-4" aria-hidden />
                       </span>
@@ -560,14 +560,14 @@ export function VoyageWorkspace() {
                   </span>
                   <div>
                     <span className="inline-block rounded-full bg-safe-50 px-2.5 py-0.5 text-[11px] font-bold text-safe-700">
-                      Self-Updating Selesai
+                      Sudah Tercatat
                     </span>
                     <h1 className="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl">
                       {state.vessel.vesselName} Sudah Bersandar Selamat!
                     </h1>
                     <p className="mt-1 text-sm text-slate-600">
-                      Laporan Check-In terkirim ke Posko Telegram &amp; hasil aktual telah
-                      mengkalibrasi estimasi cuan pada perjalanan berikutnya.
+                      Kabar selamat sudah dikirim ke Posko Telegram &amp; hasil asli Anda
+                      dipakai untuk membuat perkiraan berikutnya makin akurat.
                     </p>
                   </div>
                 </div>
@@ -586,17 +586,17 @@ export function VoyageWorkspace() {
           {/* ==============================================================
               3. LOG SIMULASI TELEGRAM POSKO + ARSIP RIWAYAT PELAYARAN
               ============================================================== */}
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-5">
             {/* Log Grup Posko Telegram */}
             <section
               aria-labelledby="tg-log-title"
               className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
             >
               <div className="flex items-center gap-2.5">
-                <span className="grid size-9 place-items-center rounded-xl bg-sky-50 text-sky-600">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-600">
                   <Send className="size-4" aria-hidden />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <h2 id="tg-log-title" className="text-base font-extrabold text-slate-900">
                     Log Grup Posko Telegram
                   </h2>
@@ -610,7 +610,7 @@ export function VoyageWorkspace() {
                 {state.telegramLogs.map((log) => (
                   <article
                     key={log.id}
-                    className={`rounded-2xl border p-3.5 text-xs ${
+                    className={`rounded-2xl border p-4 text-xs ${
                       log.type === "DARURAT"
                         ? "border-red-200 bg-danger-50/70"
                         : log.type === "PULANG"
@@ -618,9 +618,9 @@ export function VoyageWorkspace() {
                           : "border-slate-200/80 bg-[#f6f9fe]"
                     }`}
                   >
-                    <div className="mb-1 flex items-center justify-between gap-2">
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <span className="font-extrabold text-slate-900">{log.title}</span>
-                      <span className="shrink-0 tabular-nums text-slate-400">
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-500">
                         {log.timestamp}
                       </span>
                     </div>
@@ -643,15 +643,15 @@ export function VoyageWorkspace() {
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="grid size-9 place-items-center rounded-xl bg-navy-50 text-navy-700">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-700">
                     <History className="size-4" aria-hidden />
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <h2 id="history-title" className="text-base font-extrabold text-slate-900">
-                      Riwayat &amp; Kalibrasi Profit
+                      Catatan Hasil Melaut
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Arsip pelayaran selesai (self-updating)
+                      Daftar pelayaran selesai &amp; perbandingan hasil
                     </p>
                   </div>
                 </div>
@@ -663,25 +663,32 @@ export function VoyageWorkspace() {
                   return (
                     <li
                       key={item.id}
-                      className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 text-xs"
+                      className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 text-xs"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-slate-900">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-extrabold text-slate-900">
                           {item.zoneCode} · {item.targets.join(" & ")}
                         </span>
-                        <span className="inline-flex items-center gap-1 font-bold text-safe-700">
-                          <TrendingUp className="size-3.5" aria-hidden />
+                        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-safe-50 px-2.5 py-1 text-xs font-extrabold text-safe-700 tabular-nums">
+                          <TrendingUp className="size-3.5 shrink-0" aria-hidden />
                           {formatRupiah(item.actualProfit)}
                         </span>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                        <span className="flex items-center gap-1">
-                          <Clock className="size-3" aria-hidden />
-                          {item.checkedInAt} · oleh {item.verifiedBy}
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-slate-500">
+                        <span className="flex items-center gap-1.5">
+                          <Clock className="size-3.5 shrink-0" aria-hidden />
+                          {item.checkedInAt} · dicatat oleh {item.verifiedBy}
                         </span>
-                        <span className={diff >= 0 ? "font-semibold text-safe-700" : "text-amber-700"}>
-                          vs est. {diff >= 0 ? `+${formatRupiah(diff)}` : formatRupiah(diff)} (×
-                          {item.calibrationFactorAfter.toFixed(2)})
+                        <span
+                          className={
+                            diff >= 0
+                              ? "whitespace-nowrap font-bold text-safe-700"
+                              : "whitespace-nowrap font-semibold text-amber-700"
+                          }
+                        >
+                          {diff >= 0
+                            ? `Lebih +${formatRupiah(diff)} dari perkiraan`
+                            : `Selisih ${formatRupiah(diff)} dari perkiraan`}
                         </span>
                       </div>
                     </li>
@@ -696,7 +703,8 @@ export function VoyageWorkspace() {
         <div className="lg:sticky lg:top-24">
           <LiveAgentTrace
             steps={traceSteps}
-            subtitle="Alur keselamatan GPS, Watchdog & Check-In pasca-sandar"
+            title="Alur Pantau Keselamatan"
+            subtitle="Catatan lokasi terakhir, pengingat telat pulang & kabar ke Posko"
           />
         </div>
       </div>
