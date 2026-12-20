@@ -42,6 +42,14 @@ import {
   updateVesselProfile,
   useJalaNusaState,
 } from "@/client/lib/jalanusa-store";
+import {
+  applyMarketDataToZone,
+  fetchMarketPrices,
+  formatSyncTimeWib,
+  getZoneCalibrationFactor,
+  triggerMarketSync,
+  type MarketPricesPayload,
+} from "@/client/lib/market-api";
 import { updateVessel, VesselApiError } from "@/client/lib/vessel-api";
 import { useVesselSession } from "@/client/vessel-session-provider";
 import { LiveAgentTrace, type TraceStepItem } from "@/client/components/live-agent-trace";
@@ -148,6 +156,7 @@ export function PlannerWorkspace() {
   const [agentPhase, setAgentPhase] = useState<0 | 1 | 2 | 3 | 4 | 5>(4);
   const [selectedZoneId, setSelectedZoneId] = useState<DemoZone["id"]>("B");
   const [liveWaveNote, setLiveWaveNote] = useState<string | null>(null);
+  const [marketData, setMarketData] = useState<MarketPricesPayload | null>(null);
   const [copiedWa, setCopiedWa] = useState(false);
   const [traceTimes, setTraceTimes] = useState<Record<string, string>>({
     sync: "04:10:02 WIB",
@@ -155,10 +164,36 @@ export function PlannerWorkspace() {
     profit: "04:10:04 WIB",
   });
 
+  useEffect(() => {
+    let activeReq = true;
+    fetchMarketPrices()
+      .then((payload) => {
+        if (!activeReq || !payload) return;
+        setMarketData(payload);
+        if (payload.lastSyncedAt) {
+          setTraceTimes((prev) => ({
+            ...prev,
+            sync: formatSyncTimeWib(payload.lastSyncedAt as string),
+          }));
+        }
+      })
+      .catch(() => {
+        // Fallback aman ke nilai default demoZones jika API belum siap
+      });
+    return () => {
+      activeReq = false;
+    };
+  }, []);
+
   const returnEta = computeReturnEta(departure, durationHours);
 
-  const evaluations = demoZones.map((zone) => {
-    const cal = state.zoneCalibration[zone.id] ?? 1.0;
+  const evaluations = demoZones.map((baseZone, idx) => {
+    const zone = marketData
+      ? applyMarketDataToZone(baseZone, idx, marketData.commodities)
+      : baseZone;
+    const cal = marketData
+      ? getZoneCalibrationFactor(baseZone.id, marketData.calibrations)
+      : 1.0;
     return {
       zone,
       result: evaluateZoneWithVessel(
@@ -204,6 +239,25 @@ export function PlannerWorkspace() {
   const handleAskAi = async () => {
     setAgentPhase(1);
     setLiveWaveNote(null);
+
+    // Panggil AI Auto-Sync harga TPI & kalibrasi dari backend (non-blocking)
+    void (async () => {
+      try {
+        await triggerMarketSync(undefined, false);
+        const refreshed = await fetchMarketPrices();
+        if (refreshed) {
+          setMarketData(refreshed);
+          if (refreshed.lastSyncedAt) {
+            setTraceTimes((prev) => ({
+              ...prev,
+              sync: formatSyncTimeWib(refreshed.lastSyncedAt as string),
+            }));
+          }
+        }
+      } catch {
+        // Tetap berjalan menggunakan data terakhir / fallback jika sync gagal
+      }
+    })();
 
     // Panggil Open-Meteo Marine API secara non-blocking sebagai bukti integrasi asli
     try {
@@ -271,7 +325,9 @@ export function PlannerWorkspace() {
       id: "sync",
       toolName: "sync_fish_market_data()",
       title: "Auto-Sync Harga TPI & Musim",
-      detail: `Sinkron harga ${active.zone.fish.join(" & ")} (${formatRupiah(active.zone.tpiPricePerKg)}/kg) tanpa input admin manual.`,
+      detail: marketData?.lastSyncedAt
+        ? `Sinkron ${active.zone.fish.join(" & ")} (${formatRupiah(active.zone.tpiPricePerKg)}/kg) · sumber ${marketData.source ?? "database"}.`
+        : `Sinkron harga ${active.zone.fish.join(" & ")} (${formatRupiah(active.zone.tpiPricePerKg)}/kg) tanpa input admin manual.`,
       status:
         agentPhase === 0 ? "idle" : agentPhase === 1 ? "processing" : "done",
       timestamp: agentPhase >= 2 ? traceTimes.sync : undefined,
@@ -752,6 +808,14 @@ export function PlannerWorkspace() {
                           <Wind className="size-3.5 text-slate-400" aria-hidden />
                           ~{result.catchKg} kg · {formatRupiah(zone.tpiPricePerKg)}/kg
                         </p>
+                        {marketData && (
+                          <p className="inline-flex items-center gap-1 rounded-full bg-navy-50 px-2 py-0.5 text-[10.5px] font-semibold text-navy-700">
+                            Kalibrasi profit:{" "}
+                            {result.calibrationPct > 0
+                              ? `+${result.calibrationPct}%`
+                              : `${result.calibrationPct}%`}
+                          </p>
+                        )}
                       </div>
                     </div>
 

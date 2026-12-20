@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CloudSun, Loader2, RefreshCw, Send } from "lucide-react";
 import { formatWave, systemStatus } from "@/client/lib/demo-data";
+import {
+  fetchMarketPrices,
+  formatSyncShortWib,
+} from "@/client/lib/market-api";
 
 const icons = {
   meteo: CloudSun,
@@ -14,19 +18,57 @@ export function SystemStatus() {
   const [checking, setChecking] = useState(false);
   const [liveWave, setLiveWave] = useState<string | null>(null);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
+  const [tpiSyncState, setTpiSyncState] = useState<
+    "loading" | "synced" | "empty" | "error"
+  >("loading");
+  const [tpiDetail, setTpiDetail] = useState<string>(
+    "Memuat status sinkronisasi harga TPI...",
+  );
+
+  const loadTpiStatus = useCallback(async () => {
+    try {
+      const payload = await fetchMarketPrices();
+      if (!payload) {
+        setTpiSyncState("error");
+        setTpiDetail("Endpoint /api/market/prices tidak merespons");
+        return;
+      }
+      if (payload.lastSyncedAt) {
+        setTpiSyncState("synced");
+        setTpiDetail(
+          `Sinkron terakhir: ${formatSyncShortWib(payload.lastSyncedAt)} · ${payload.commodities.length} komoditas`,
+        );
+      } else {
+        setTpiSyncState("empty");
+        setTpiDetail("Belum ada data harga tersinkron hari ini");
+      }
+    } catch {
+      setTpiSyncState("error");
+      setTpiDetail("Gagal memuat status sinkronisasi TPI");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTpiStatus();
+  }, [loadTpiStatus]);
 
   const handleCheckLive = async () => {
     setChecking(true);
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 4500);
-      const res = await fetch(
-        "https://marine-api.open-meteo.com/v1/marine?latitude=-7.092&longitude=106.365&current=wave_height",
-        { signal: controller.signal },
-      );
+      const [meteoRes] = await Promise.allSettled([
+        fetch(
+          "https://marine-api.open-meteo.com/v1/marine?latitude=-7.092&longitude=106.365&current=wave_height",
+          { signal: controller.signal },
+        ),
+        loadTpiStatus(),
+      ]);
       clearTimeout(timeout);
-      if (res.ok) {
-        const data = (await res.json()) as { current?: { wave_height?: number } };
+      if (meteoRes.status === "fulfilled" && meteoRes.value.ok) {
+        const data = (await meteoRes.value.json()) as {
+          current?: { wave_height?: number };
+        };
         const h = data.current?.wave_height;
         setLiveWave(typeof h === "number" ? `Live ombak Teluk Timur: ${formatWave(h)}` : "API merespons 200 OK");
       } else {
@@ -82,7 +124,43 @@ export function SystemStatus() {
       <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {systemStatus.map((s) => {
           const Icon = icons[s.id];
-          const online = s.state === "online";
+          const isTpi = s.id === "tpi";
+          const detail = isTpi ? tpiDetail : s.detail;
+          const badge = isTpi
+            ? tpiSyncState === "synced"
+              ? {
+                  label: "Aktif",
+                  cls: "bg-safe-50 text-safe-700",
+                  dot: "bg-safe-700",
+                }
+              : tpiSyncState === "empty"
+                ? {
+                    label: "Belum Sync",
+                    cls: "bg-warn-50 text-amber-800",
+                    dot: "bg-amber-600",
+                  }
+                : tpiSyncState === "loading"
+                  ? {
+                      label: "Memuat",
+                      cls: "bg-slate-100 text-slate-600",
+                      dot: "bg-slate-400",
+                    }
+                  : {
+                      label: "Gangguan",
+                      cls: "bg-danger-50 text-danger-500",
+                      dot: "bg-danger-500",
+                    }
+            : s.state === "online"
+              ? {
+                  label: "Aktif",
+                  cls: "bg-safe-50 text-safe-700",
+                  dot: "bg-safe-700",
+                }
+              : {
+                  label: "Gangguan",
+                  cls: "bg-danger-50 text-danger-500",
+                  dot: "bg-danger-500",
+                };
           return (
             <li
               key={s.id}
@@ -93,18 +171,16 @@ export function SystemStatus() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold leading-snug text-slate-900">{s.label}</p>
-                <p className="mt-0.5 text-xs leading-snug text-slate-500">{s.detail}</p>
+                <p className="mt-0.5 text-xs leading-snug text-slate-500">{detail}</p>
               </div>
               <span
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                  online ? "bg-safe-50 text-safe-700" : "bg-danger-50 text-danger-500"
-                }`}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${badge.cls}`}
               >
                 <span
-                  className={`size-1.5 rounded-full ${online ? "bg-safe-700" : "bg-danger-500"}`}
+                  className={`size-1.5 rounded-full ${badge.dot}`}
                   aria-hidden
                 />
-                {online ? "Aktif" : "Gangguan"}
+                {badge.label}
               </span>
             </li>
           );

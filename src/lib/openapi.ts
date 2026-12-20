@@ -13,6 +13,11 @@ export const openApiDocument = {
     { name: "Ports", description: "Master dermaga dan koordinatnya" },
     { name: "Vessels", description: "Manajemen profil kapal (Modul 01)" },
     { name: "Session", description: "Pengalih role aktif pengguna (Modul 01)" },
+    {
+      name: "Market",
+      description:
+        "Sinkronisasi otomatis harga harian TPI, musim ikan, dan kalibrasi zona (Modul 02)",
+    },
   ],
   paths: {
     "/api/health": {
@@ -581,6 +586,130 @@ export const openApiDocument = {
         },
       },
     },
+    "/api/market/sync": {
+      post: {
+        tags: ["Market"],
+        summary: "Jalankan sinkronisasi otomatis harga harian TPI & musim ikan",
+        description:
+          "Menarik dan menormalisasi data dari dataset KKP (filter perikanan laut & buang anomali), lalu melakukan upsert idempoten ke fish_species, fish_market_prices, dan zone_fish_seasons untuk tanggal efektif WIB saat ini.",
+        operationId: "syncMarketData",
+        security: [{ cookieAuth: [] }],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SyncMarketRequest" },
+              example: { portId: 1, force: false },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Sinkronisasi berhasil atau data hari ini sudah tersedia (idempoten).",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SyncMarketResponse" },
+                example: {
+                  data: {
+                    syncedAt: "2026-12-19T04:00:00.000Z",
+                    portId: 1,
+                    portName: "TPI Pelabuhanratu",
+                    source: "dataset-sintetis-pipp-kkp",
+                    updatedCount: 7,
+                    season: "Musim Barat / Peralihan",
+                    commodities: [
+                      {
+                        fishId: 1,
+                        commonName: "Tetengkek",
+                        pricePerKg: 24838,
+                        baselineCatchKg: 62,
+                        effectiveDate: "2026-12-19",
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/market/prices": {
+      get: {
+        tags: ["Market"],
+        summary: "Ambil harga TPI terbaru beserta faktor kalibrasi zona",
+        description:
+          "Mengembalikan daftar komoditas ikan laut, harga per kg, baselineCatchKg sesuai zona/bulan, faktor kalibrasi profit aktual dari v_zone_profit_calibration, serta timestamp sinkronisasi terakhir.",
+        operationId: "getLatestMarketPrices",
+        parameters: [
+          {
+            name: "portId",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1 },
+            description: "Filter berdasarkan ID dermaga/TPI.",
+          },
+          {
+            name: "zoneId",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1 },
+            description: "Filter baseline tangkapan & kalibrasi berdasarkan ID zona.",
+          },
+          {
+            name: "month",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1, maximum: 12 },
+            description: "Nomor bulan (1-12) untuk musim ikan; default bulan berjalan WIB.",
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Daftar harga TPI terbaru dan kalibrasi zona.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/MarketPricesResponse" },
+                example: {
+                  data: {
+                    portId: 1,
+                    portName: "TPI Pelabuhanratu",
+                    zoneId: null,
+                    month: 12,
+                    season: "Musim Barat / Peralihan",
+                    lastSyncedAt: "2026-12-19T04:00:00.000Z",
+                    source: "dataset-sintetis-pipp-kkp",
+                    commodities: [
+                      {
+                        fishId: 1,
+                        commonName: "Tetengkek",
+                        pricePerKg: 24838,
+                        baselineCatchKg: 62,
+                        effectiveDate: "2026-12-19",
+                      },
+                    ],
+                    calibrations: [
+                      {
+                        zoneId: 1,
+                        completedTripsCount: 3,
+                        avgActualProfit: 450000,
+                        avgEstimatedNetProfit: 400000,
+                        calibrationFactor: 1.0438,
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -757,6 +886,118 @@ export const openApiDocument = {
           "homePort",
           "updatedAt",
         ],
+      },
+      MarketCommodityDto: {
+        type: "object",
+        properties: {
+          fishId: { type: "integer" },
+          commonName: { type: "string" },
+          pricePerKg: { type: "number" },
+          baselineCatchKg: { type: "number", nullable: true },
+          effectiveDate: { type: "string", format: "date" },
+        },
+        required: [
+          "fishId",
+          "commonName",
+          "pricePerKg",
+          "baselineCatchKg",
+          "effectiveDate",
+        ],
+      },
+      ZoneCalibrationDto: {
+        type: "object",
+        properties: {
+          zoneId: { type: "integer" },
+          completedTripsCount: { type: "integer" },
+          avgActualProfit: { type: "number", nullable: true },
+          avgEstimatedNetProfit: { type: "number", nullable: true },
+          calibrationFactor: { type: "number" },
+        },
+        required: [
+          "zoneId",
+          "completedTripsCount",
+          "avgActualProfit",
+          "avgEstimatedNetProfit",
+          "calibrationFactor",
+        ],
+      },
+      SyncMarketRequest: {
+        type: "object",
+        properties: {
+          portId: { type: "integer", minimum: 1 },
+          force: { type: "boolean", default: false },
+        },
+      },
+      SyncMarketResponse: {
+        type: "object",
+        properties: {
+          data: {
+            type: "object",
+            properties: {
+              syncedAt: { type: "string", format: "date-time" },
+              portId: { type: "integer" },
+              portName: { type: "string" },
+              source: { type: "string" },
+              updatedCount: { type: "integer" },
+              season: { type: "string" },
+              commodities: {
+                type: "array",
+                items: { $ref: "#/components/schemas/MarketCommodityDto" },
+              },
+            },
+            required: [
+              "syncedAt",
+              "portId",
+              "portName",
+              "source",
+              "updatedCount",
+              "season",
+              "commodities",
+            ],
+          },
+        },
+        required: ["data"],
+      },
+      MarketPricesResponse: {
+        type: "object",
+        properties: {
+          data: {
+            type: "object",
+            properties: {
+              portId: { type: "integer", nullable: true },
+              portName: { type: "string", nullable: true },
+              zoneId: { type: "integer", nullable: true },
+              month: { type: "integer", minimum: 1, maximum: 12 },
+              season: { type: "string" },
+              lastSyncedAt: {
+                type: "string",
+                format: "date-time",
+                nullable: true,
+              },
+              source: { type: "string", nullable: true },
+              commodities: {
+                type: "array",
+                items: { $ref: "#/components/schemas/MarketCommodityDto" },
+              },
+              calibrations: {
+                type: "array",
+                items: { $ref: "#/components/schemas/ZoneCalibrationDto" },
+              },
+            },
+            required: [
+              "portId",
+              "portName",
+              "zoneId",
+              "month",
+              "season",
+              "lastSyncedAt",
+              "source",
+              "commodities",
+              "calibrations",
+            ],
+          },
+        },
+        required: ["data"],
       },
       VesselListResponse: {
         type: "object",

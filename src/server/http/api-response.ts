@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ZodError } from "zod";
+import { MarketSyncModuleError } from "@/server/modules/market-sync";
 import { VesselModuleError } from "@/server/modules/vessels";
 
 export interface ApiErrorDetail {
@@ -69,6 +70,15 @@ export function handleApiError(error: unknown): Response {
   }
 
   if (error instanceof VesselModuleError) {
+    return apiErrorResponse(
+      error.statusCode,
+      error.code,
+      error.message,
+      error.details,
+    );
+  }
+
+  if (error instanceof MarketSyncModuleError) {
     return apiErrorResponse(
       error.statusCode,
       error.code,

@@ -94,7 +94,6 @@ export interface TelegramLogEntry {
 export interface JalaNusaState {
   activeRole: DemoProfile["id"];
   vessel: VesselProfile;
-  zoneCalibration: Record<DemoZone["id"], number>;
   activeTrip: ActiveTrip | null;
   history: CompletedTrip[];
   telegramLogs: TelegramLogEntry[];
@@ -200,11 +199,6 @@ export const INITIAL_STATE: JalaNusaState = {
     engineHp: 40,
     fuelConsumptionLPerKm: 0.625,
     boxCapacityKg: 120,
-  },
-  zoneCalibration: {
-    A: 1.0,
-    B: 1.0,
-    C: 1.0,
   },
   activeTrip: INITIAL_ACTIVE_TRIP,
   history: [
@@ -336,10 +330,6 @@ function ensureHydrated() {
         ...INITIAL_STATE,
         ...parsed,
         vessel: { ...INITIAL_STATE.vessel, ...(parsed.vessel ?? {}) },
-        zoneCalibration: {
-          ...INITIAL_STATE.zoneCalibration,
-          ...(parsed.zoneCalibration ?? {}),
-        },
       };
     }
   } catch {
@@ -556,8 +546,7 @@ export function completeTripAndLearn(
   const timeStr = nowWib();
   const baseEst = Math.max(100_000, trip.estimatedNetProfit);
   const ratio = Math.min(1.35, Math.max(0.7, actualProfit / baseEst));
-  const prevCal = memoryState.zoneCalibration[trip.zoneId] ?? 1.0;
-  const nextCal = Number((prevCal * 0.65 + prevCal * ratio * 0.35).toFixed(2));
+  const nextCal = Number((0.65 + ratio * 0.35).toFixed(2));
 
   const doneEntry: CompletedTrip = {
     id: trip.id,
@@ -587,10 +576,6 @@ export function completeTripAndLearn(
 
   emitChange({
     ...memoryState,
-    zoneCalibration: {
-      ...memoryState.zoneCalibration,
-      [trip.zoneId]: nextCal,
-    },
     activeTrip: null,
     history: [doneEntry, ...memoryState.history].slice(0, 10),
     telegramLogs: [returnLog, ...memoryState.telegramLogs].slice(0, 12),
