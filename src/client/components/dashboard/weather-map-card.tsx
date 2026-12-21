@@ -23,6 +23,8 @@ interface WeatherMapCardProps {
   onSelectZone: (id: DemoZone["id"]) => void;
   stormMode: boolean;
   onToggleStorm?: () => void;
+  isFallback?: boolean;
+  isSimulated?: boolean;
 }
 
 const DOT_TONE: Record<WaveStatus, string> = {
@@ -36,6 +38,8 @@ export default function WeatherMapCard({
   activeZoneId,
   onSelectZone,
   stormMode,
+  isFallback = false,
+  isSimulated = false,
 }: WeatherMapCardProps) {
   const selected =
     evaluations.find((e) => e.zone.id === activeZoneId) ?? evaluations[1];
@@ -75,6 +79,12 @@ export default function WeatherMapCard({
             Ketuk zona di bawah atau langsung di peta
           </p>
         </div>
+        {(isFallback || isSimulated) && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+            <AlertTriangle className="size-3" aria-hidden="true" />
+            {isSimulated ? "Data Simulasi" : "Data Fallback"}
+          </span>
+        )}
       </div>
 
       {/* Segmented Pill Selector 3 Zona Sejajar dengan Label Aman/Bahaya */}

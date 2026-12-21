@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
+  serverExternalPackages: ["@google/adk"],
   turbopack: {
     rules: {
       "*.css": {

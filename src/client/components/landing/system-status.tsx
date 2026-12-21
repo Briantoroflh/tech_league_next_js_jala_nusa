@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CloudSun, Loader2, RefreshCw, Send } from "lucide-react";
-import { formatWave, systemStatus } from "@/client/lib/demo-data";
+import { formatWave } from "@/client/lib/demo-data";
 import {
-  fetchMarketPrices,
-  formatSyncShortWib,
-} from "@/client/lib/market-api";
+  fetchSystemStatus,
+  type SystemIntegrationItem,
+  type SystemStatusPayload,
+} from "@/client/lib/weather-api";
 
 const icons = {
   meteo: CloudSun,
@@ -14,90 +15,91 @@ const icons = {
   tpi: RefreshCw,
 } as const;
 
-const SERVICE_COPY: Record<string, { label: string }> = {
-  meteo: { label: "Cuaca Laut" },
-  telegram: { label: "Notif Telegram" },
-  tpi: { label: "Harga TPI" },
-};
+const DEFAULT_INTEGRATIONS: SystemIntegrationItem[] = [
+  {
+    id: "meteo",
+    label: "Cuaca Laut",
+    state: "degraded",
+    detail: "Memeriksa koneksi Open-Meteo...",
+    latencyMs: null,
+  },
+  {
+    id: "telegram",
+    label: "Notif Telegram",
+    state: "degraded",
+    detail: "Memeriksa konfigurasi bot Telegram...",
+    latencyMs: null,
+  },
+  {
+    id: "tpi",
+    label: "Harga TPI",
+    state: "degraded",
+    detail: "Memuat status sinkronisasi harga TPI...",
+    latencyMs: null,
+  },
+];
+
+function getDotClass(state: SystemIntegrationItem["state"]): string {
+  if (state === "online") return "bg-safe-700";
+  if (state === "degraded") return "bg-amber-500";
+  return "bg-danger-500";
+}
 
 export function SystemStatus() {
   const [checking, setChecking] = useState(false);
-  const [liveWave, setLiveWave] = useState<string | null>(null);
-  const [latencyMs, setLatencyMs] = useState<number | null>(null);
+  const [statusData, setStatusData] = useState<SystemStatusPayload | null>(null);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
-  const [tpiSyncState, setTpiSyncState] = useState<
-    "loading" | "synced" | "empty" | "error"
-  >("loading");
-  const [tpiDetail, setTpiDetail] = useState<string>(
-    "Memuat status sinkronisasi harga TPI...",
-  );
+  const [liveWave, setLiveWave] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const loadTpiStatus = useCallback(async () => {
+  const loadStatus = useCallback(async (showWaveSummary = false) => {
     try {
-      const payload = await fetchMarketPrices();
+      const payload = await fetchSystemStatus();
       if (!payload) {
-        setTpiSyncState("error");
-        setTpiDetail("Endpoint /api/market/prices tidak merespons");
+        setErrorMessage("Endpoint /api/system/status tidak merespons");
         return;
       }
-      if (payload.lastSyncedAt) {
-        setTpiSyncState("synced");
-        setTpiDetail(
-          `Sinkron terakhir: ${formatSyncShortWib(payload.lastSyncedAt)} · ${payload.commodities.length} komoditas`,
-        );
-      } else {
-        setTpiSyncState("empty");
-        setTpiDetail("Belum ada data harga tersinkron hari ini");
+
+      setErrorMessage(null);
+      setStatusData(payload);
+
+      if (showWaveSummary) {
+        if (payload.meteoWaveHeightM !== null) {
+          const zoneLabel = payload.meteoZoneName ?? "zona pantauan";
+          const suffix = payload.meteoIsFallback ? " (data fallback)" : "";
+          setLiveWave(
+            `Ombak ${zoneLabel}: ${formatWave(payload.meteoWaveHeightM)}${suffix}`,
+          );
+        } else {
+          setLiveWave("Sumber data ombak tersambung");
+        }
       }
     } catch {
-      setTpiSyncState("error");
-      setTpiDetail("Gagal memuat status sinkronisasi TPI");
+      setErrorMessage("Gagal memuat status integrasi sistem");
+    } finally {
+      const now = new Date();
+      setCheckedAt(
+        now.toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }) + " WIB",
+      );
     }
   }, []);
 
   useEffect(() => {
-    void loadTpiStatus();
-  }, [loadTpiStatus]);
+    void loadStatus(false);
+  }, [loadStatus]);
 
   const handleCheckLive = async () => {
     setChecking(true);
-    const t0 = performance.now();
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4500);
-      const [meteoRes] = await Promise.allSettled([
-        fetch(
-          "https://marine-api.open-meteo.com/v1/marine?latitude=-7.092&longitude=106.365&current=wave_height",
-          { signal: controller.signal },
-        ),
-        loadTpiStatus(),
-      ]);
-      clearTimeout(timeout);
-      setLatencyMs(Math.max(12, Math.round(performance.now() - t0)));
-      if (meteoRes.status === "fulfilled" && meteoRes.value.ok) {
-        const data = (await meteoRes.value.json()) as {
-          current?: { wave_height?: number };
-        };
-        const h = data.current?.wave_height;
-        setLiveWave(
-          typeof h === "number"
-            ? `Ombak Teluk Timur saat ini: ${formatWave(h)}`
-            : "Sumber data ombak tersambung",
-        );
-      } else {
-        setLiveWave("Memakai data contoh: ombak 0,7 m");
-      }
-    } catch {
-      setLatencyMs(null);
-      setLiveWave("Sedang offline: memakai data contoh ombak 0,7 m");
-    } finally {
-      const now = new Date();
-      setCheckedAt(
-        now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + " WIB",
-      );
-      setChecking(false);
-    }
+    await loadStatus(true);
+    setChecking(false);
   };
+
+  const integrations = statusData?.integrations ?? DEFAULT_INTEGRATIONS;
+  const tpiItem = integrations.find((item) => item.id === "tpi");
+  const meteoItem = integrations.find((item) => item.id === "meteo");
 
   return (
     <section
@@ -114,38 +116,19 @@ export function SystemStatus() {
         </h2>
 
         <ul className="flex flex-wrap items-center gap-2">
-          {systemStatus.map((s) => {
-            const Icon = icons[s.id];
-            const copy = SERVICE_COPY[s.id] ?? { label: s.label };
-            const isTpi = s.id === "tpi";
-            const dotClass = isTpi
-              ? tpiSyncState === "synced"
-                ? "bg-safe-700"
-                : tpiSyncState === "empty"
-                  ? "bg-amber-600"
-                  : tpiSyncState === "loading"
-                    ? "bg-slate-400"
-                    : "bg-danger-500"
-              : s.state === "online"
-                ? "bg-safe-700"
-                : "bg-danger-500";
-            const statusTitle = isTpi
-              ? tpiDetail
-              : s.state === "online"
-                ? "Aktif"
-                : "Gangguan";
-
+          {integrations.map((item) => {
+            const Icon = icons[item.id];
             return (
               <li
-                key={s.id}
-                title={statusTitle}
+                key={item.id}
+                title={item.detail}
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-700"
               >
                 <Icon className="size-3.5 text-navy-700" aria-hidden />
-                <span>{copy.label}</span>
+                <span>{item.label}</span>
                 <span
-                  className={`size-2 rounded-full ${dotClass}`}
-                  aria-label={statusTitle}
+                  className={`size-2 rounded-full ${getDotClass(item.state)}`}
+                  aria-label={item.detail}
                 />
               </li>
             );
@@ -153,13 +136,16 @@ export function SystemStatus() {
         </ul>
 
         <span className="text-xs font-semibold text-slate-500">
-          {tpiDetail}
+          {errorMessage ?? tpiItem?.detail ?? "Memuat status sistem..."}
         </span>
 
         {liveWave && (
           <span className="text-xs font-semibold text-safe-700">
             {liveWave}
-            {latencyMs !== null ? ` (${latencyMs} ms)` : ""} · {checkedAt}
+            {meteoItem?.latencyMs !== null && meteoItem?.latencyMs !== undefined
+              ? ` (${meteoItem.latencyMs} ms)`
+              : ""}
+            {checkedAt ? ` · ${checkedAt}` : ""}
           </span>
         )}
       </div>

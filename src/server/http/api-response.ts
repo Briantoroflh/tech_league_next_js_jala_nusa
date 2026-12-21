@@ -1,7 +1,10 @@
 import "server-only";
 
 import type { ZodError } from "zod";
+import { AgentOrchestratorModuleError } from "@/server/modules/agent-orchestrator";
+import { MarineWeatherModuleError } from "@/server/modules/marine-weather";
 import { MarketSyncModuleError } from "@/server/modules/market-sync";
+import { TripPlannerModuleError } from "@/server/modules/trip-planner";
 import { VesselModuleError } from "@/server/modules/vessels";
 
 export interface ApiErrorDetail {
@@ -79,6 +82,33 @@ export function handleApiError(error: unknown): Response {
   }
 
   if (error instanceof MarketSyncModuleError) {
+    return apiErrorResponse(
+      error.statusCode,
+      error.code,
+      error.message,
+      error.details,
+    );
+  }
+
+  if (error instanceof MarineWeatherModuleError) {
+    return apiErrorResponse(
+      error.statusCode,
+      error.code,
+      error.message,
+      error.details,
+    );
+  }
+
+  if (error instanceof TripPlannerModuleError) {
+    return apiErrorResponse(
+      error.statusCode,
+      error.code,
+      error.message,
+      error.details,
+    );
+  }
+
+  if (error instanceof AgentOrchestratorModuleError) {
     return apiErrorResponse(
       error.statusCode,
       error.code,

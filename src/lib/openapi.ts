@@ -18,6 +18,16 @@ export const openApiDocument = {
       description:
         "Sinkronisasi otomatis harga harian TPI, musim ikan, dan kalibrasi zona (Modul 02)",
     },
+    {
+      name: "Zones",
+      description:
+        "Daftar zona tangkap dari database beserta rotasi jenis ikan acak setiap 10 menit",
+    },
+    {
+      name: "Trips",
+      description:
+        "Kalkulasi radius jangkauan BBM, kapasitas boks, dan estimasi untung bersih rencana melaut (Modul 04)",
+    },
   ],
   paths: {
     "/api/health": {
@@ -710,6 +720,393 @@ export const openApiDocument = {
         },
       },
     },
+    "/api/zones": {
+      get: {
+        tags: ["Zones"],
+        summary: "Ambil daftar zona tangkap & ikan terotasi tiap 10 menit",
+        description:
+          "Mengambil data zona tangkap dari tabel fishing_zones beserta jenis ikan dari fish_species, harga terbaru fish_market_prices, dan estimasi tangkapan dari zone_fish_seasons. Daftar ikan per zona diacak ulang secara otomatis setiap 10 menit berdasarkan bucket waktu. Saat portId dikirim, sistem mendeteksi arah hadap laut dermaga via Open-Meteo Marine API (batch 8 titik, dengan fallback cadangan) lalu menghitung koordinat zona ke arah laut terbuka.",
+        operationId: "listZonesWithRotatedFish",
+        parameters: [
+          {
+            name: "portId",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1 },
+            description: "ID dermaga untuk lookup harga ikan TPI terbaru.",
+          },
+          {
+            name: "month",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1, maximum: 12 },
+            description: "Bulan musim tangkap (1-12). Default bulan saat ini.",
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Daftar zona tangkap dan ikan berhasil diambil.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ZonesListResponse" },
+                example: {
+                  data: {
+                    rotationIntervalMinutes: 10,
+                    rotationBucket: 2997780,
+                    rotatedAt: "2026-12-21T03:40:00.000Z",
+                    nextRotationAt: "2026-12-21T03:50:00.000Z",
+                    month: 12,
+                    portId: 1,
+                    seaBearingDeg: 225,
+                    seaBearingSource: "open-meteo-marine",
+                    zones: [
+                      {
+                        zoneId: 1,
+                        zoneCode: "ZONA_A",
+                        zoneName: "Pesisir Selatan",
+                        centerLat: -7.022,
+                        centerLng: 106.475,
+                        fishes: [
+                          {
+                            fishId: 1,
+                            commonName: "Tongkol",
+                            pricePerKg: 28750,
+                            baselineCatchKg: 35,
+                          },
+                          {
+                            fishId: 2,
+                            commonName: "Kembung",
+                            pricePerKg: 24000,
+                            baselineCatchKg: 28,
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
+      },
+    },
+    "/api/zones/weather": {
+      get: {
+        tags: ["Zones"],
+        summary: "Ambil cuaca laut real-time dan status keselamatan setiap zona tangkap",
+        description:
+          "Mengambil data tinggi ombak (Open-Meteo Marine API), kecepatan angin dalam knot, dan curah hujan (Open-Meteo Forecast API) secara paralel di server, menyimpan snapshot ke database (di-throttle 15 menit), mengklasifikasikan status keselamatan via view v_zone_weather_status, serta mendukung fallback otomatis dan mode simulasi badai Demo Juri.",
+        operationId: "getZonesWeather",
+        parameters: [
+          {
+            name: "simulateStorm",
+            in: "query",
+            required: false,
+            schema: { type: "boolean", default: false },
+            description:
+              "Hook Demo Sandbox untuk memaksa Zona C/D memiliki waveHeightM > 1.8 (MERAH_BAHAYA, isSimulated: true) tanpa merusak data cuaca real.",
+          },
+          {
+            name: "refresh",
+            in: "query",
+            required: false,
+            schema: { type: "boolean", default: false },
+            description:
+              "Paksa ambil ulang dari Open-Meteo melewati cache in-memory.",
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Daftar zona beserta snapshot cuaca terbaru berhasil diambil.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ZonesWeatherResponse" },
+                example: {
+                  data: {
+                    source: "open-meteo",
+                    fetchedAt: "2026-12-21T14:20:00.000Z",
+                    isFallback: false,
+                    simulateStorm: false,
+                    zones: [
+                      {
+                        zoneId: 2,
+                        zoneCode: "ZONA_B",
+                        zoneName: "Perairan Teluk Timur",
+                        centerLat: -7.105,
+                        centerLng: 106.352,
+                        waveHeightM: 0.7,
+                        windSpeedKnots: 8.0,
+                        precipitationMm: 0.0,
+                        safetyStatus: "HIJAU_AMAN",
+                        isSimulated: false,
+                        weatherId: 42,
+                        recordedAt: "2026-12-21T14:20:00.000Z",
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
+      },
+    },
+    "/api/system/status": {
+      get: {
+        tags: ["System"],
+        summary: "Cek kesehatan integrasi Open-Meteo, Telegram Posko, dan Auto-Sync Harga TPI",
+        description:
+          "Endpoint ringan untuk halaman landing guna menampilkan status integrasi cuaca laut (via backend, bukan fetch langsung dari browser), konfigurasi bot Telegram Posko, dan sinkronisasi harga TPI.",
+        operationId: "getSystemStatus",
+        responses: {
+          "200": {
+            description: "Status integrasi sistem berhasil diperiksa.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SystemStatusResponse" },
+                example: {
+                  data: {
+                    checkedAt: "2026-12-21T14:20:00.000Z",
+                    overallState: "online",
+                    meteoWaveHeightM: 0.72,
+                    meteoZoneName: "Perairan Teluk Timur",
+                    meteoIsFallback: false,
+                    integrations: [
+                      {
+                        id: "meteo",
+                        label: "Cuaca Laut",
+                        state: "online",
+                        detail: "Open-Meteo aktif · Perairan Teluk Timur (0.7 m)",
+                        latencyMs: 185,
+                      },
+                      {
+                        id: "telegram",
+                        label: "Notif Telegram",
+                        state: "degraded",
+                        detail:
+                          "Mode demo lokal (token bot Telegram belum dikonfigurasi)",
+                        latencyMs: null,
+                      },
+                      {
+                        id: "tpi",
+                        label: "Harga TPI",
+                        state: "online",
+                        detail: "Tersinkron · 6 komoditas",
+                        latencyMs: null,
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/api/trips/plan": {
+      post: {
+        tags: ["Trips"],
+        summary:
+          "Jalankan AI Agent Orchestrator (ADK SequentialAgent + OpenRouter) hingga gerbang HITL",
+        description:
+          "Menjalankan 4 subtugas perencanaan melaut berurutan menggunakan Google ADK SequentialAgent (model OpenRouter) dengan FunctionTool ke Modul 01–04, mencatat log ke agent_trace_logs dan jobs/job_traces, lalu berhenti ketat pada status WAITING_HITL tanpa menyimpan trip atau mengirim Telegram.",
+        operationId: "planTripWithAgent",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: [
+                  "vesselId",
+                  "fuelLiters",
+                  "iceKg",
+                  "departureTime",
+                  "durationHours",
+                ],
+                properties: {
+                  vesselId: { type: "integer", example: 1 },
+                  fuelLiters: { type: "number", example: 40 },
+                  iceKg: { type: "number", example: 50 },
+                  departureTime: { type: "string", example: "04:30" },
+                  durationHours: { type: "number", example: 8 },
+                  simulateStorm: { type: "boolean", example: false },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description:
+              "Draft rencana melaut berhasil dibuat dan berhenti pada status WAITING_HITL.",
+          },
+          "400": { description: "Payload tidak valid." },
+          "401": { description: "Belum login." },
+        },
+      },
+    },
+    "/api/trips": {
+      post: {
+        tags: ["Trips"],
+        summary:
+          "Gerbang HITL: Setujui rencana melaut, simpan trip + checklist, dan kirim laporan Telegram Posko",
+        description:
+          "Menerima sessionId hasil POST /api/trips/plan dan selectedZoneId. Memvalidasi zona aman (!= MERAH_BAHAYA) & reachable dari draft resmi server, menjaga idempotency, menyimpan trip + checklist (Modul 06), mengirim notifikasi keberangkatan Telegram (Modul 08, partial failure safe), dan mengembalikan teks ringkasan WA Keluarga.",
+        operationId: "approvePlannedTrip",
+        parameters: [
+          {
+            name: "Idempotency-Key",
+            in: "header",
+            required: false,
+            schema: { type: "string" },
+            description: "Kunci idempotensi opsional untuk mencegah double-submit.",
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["sessionId", "selectedZoneId"],
+                properties: {
+                  sessionId: { type: "string", format: "uuid" },
+                  selectedZoneId: { type: "integer", example: 2 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description:
+              "Rencana disetujui, trip & checklist tersimpan, notifikasi Telegram diproses.",
+          },
+          "200": {
+            description:
+              "Replay idempoten untuk sessionId yang sudah pernah disetujui.",
+          },
+          "400": { description: "Zona bahaya, di luar jangkauan, atau payload tidak valid." },
+          "401": { description: "Belum login." },
+          "404": { description: "Sesi perencanaan tidak ditemukan." },
+          "409": { description: "Persetujuan untuk sesi ini sedang diproses." },
+          "410": { description: "Draft perencanaan sudah kedaluwarsa." },
+        },
+      },
+    },
+    "/api/trips/calculate": {
+      post: {
+        tags: ["Trips"],
+        summary: "Hitung ulang preview jangkauan & estimasi untung bersih tiap zona",
+        description:
+          "Menjalankan mesin kalkulasi profit server-side (Modul 04) tanpa menulis log agent_trace_logs atau jobs. Menggunakan jarak Haversine antara dermaga asal kapal dan koordinat zona tangkap, harga solar/es dari config server, data cuaca laut, serta kalibrasi profit aktual.",
+        operationId: "calculateTripProfit",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/TripCalculateRequest" },
+              example: {
+                vesselId: 1,
+                fuelLiters: 40,
+                iceKg: 50,
+                departureTime: "04:30",
+                durationHours: 8,
+                simulateStorm: false,
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Hasil evaluasi profit dan keselamatan seluruh zona tangkap.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["data"],
+                  properties: {
+                    data: { $ref: "#/components/schemas/TripCalculateResponse" },
+                  },
+                },
+                example: {
+                  data: {
+                    vesselId: 1,
+                    vesselName: "KM Bahari 02",
+                    homePortName: "Dermaga Pelabuhanratu",
+                    homePortLat: -6.988,
+                    homePortLng: 106.544,
+                    fuelLiters: 40,
+                    iceKg: 50,
+                    fuelPricePerLiter: 10000,
+                    icePricePerKg: 1400,
+                    departureTime: "04:30",
+                    durationHours: 8,
+                    returnEta: "12:30",
+                    maxRadiusKm: 32,
+                    simulateStorm: false,
+                    recommendedZoneId: 2,
+                    zones: [
+                      {
+                        zoneId: 2,
+                        zoneCode: "Zona B",
+                        zoneName: "Perairan Teluk Timur",
+                        centerLat: -7.105,
+                        centerLng: 106.352,
+                        distanceKm: 24.8,
+                        targets: ["Tongkol", "Cakalang"],
+                        tpiPricePerKg: 28750,
+                        baseCatchKg: 40,
+                        reachable: true,
+                        requiredFuelLiters: 31,
+                        blockedByDanger: false,
+                        waveHeightM: 0.7,
+                        windSpeedKnots: 8.2,
+                        safetyStatus: "HIJAU_AMAN",
+                        catchKg: 41,
+                        grossIncome: 1178750,
+                        fuelCost: 400000,
+                        iceCost: 70000,
+                        netProfit: 708750,
+                        calibrationFactor: 1.03,
+                        calibrationPct: 3,
+                        completedTripsCount: 1,
+                      },
+                    ],
+                    cached: false,
+                    calculatedAt: "2026-12-21T14:30:00.000Z",
+                  },
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Body JSON tidak valid atau parameter gagal validasi Zod.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ApiErrorResponse" },
+                example: {
+                  error: {
+                    code: "VALIDATION_ERROR",
+                    message: "Input tidak valid",
+                    details: [
+                      {
+                        field: "fuelLiters",
+                        message: "fuelLiters harus lebih besar dari 0",
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -958,6 +1355,188 @@ export const openApiDocument = {
         },
         required: ["data"],
       },
+      ZonesListResponse: {
+        type: "object",
+        properties: {
+          data: {
+            type: "object",
+            properties: {
+              rotationIntervalMinutes: { type: "integer", example: 10 },
+              rotationBucket: { type: "integer" },
+              rotatedAt: { type: "string", format: "date-time" },
+              nextRotationAt: { type: "string", format: "date-time" },
+              month: { type: "integer", minimum: 1, maximum: 12 },
+              portId: { type: "integer", nullable: true },
+              seaBearingDeg: {
+                type: "number",
+                nullable: true,
+                description: "Arah hadap laut dermaga (0-360 derajat).",
+              },
+              seaBearingSource: {
+                type: "string",
+                enum: ["open-meteo-marine", "fallback"],
+                nullable: true,
+              },
+              zones: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    zoneId: { type: "integer" },
+                    zoneCode: { type: "string" },
+                    zoneName: { type: "string" },
+                    centerLat: { type: "number" },
+                    centerLng: { type: "number" },
+                    fishes: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          fishId: { type: "integer" },
+                          commonName: { type: "string" },
+                          pricePerKg: { type: "number" },
+                          baselineCatchKg: { type: "number" },
+                        },
+                        required: [
+                          "fishId",
+                          "commonName",
+                          "pricePerKg",
+                          "baselineCatchKg",
+                        ],
+                      },
+                    },
+                  },
+                  required: [
+                    "zoneId",
+                    "zoneCode",
+                    "zoneName",
+                    "centerLat",
+                    "centerLng",
+                    "fishes",
+                  ],
+                },
+              },
+            },
+            required: [
+              "rotationIntervalMinutes",
+              "rotationBucket",
+              "rotatedAt",
+              "nextRotationAt",
+              "month",
+              "portId",
+              "seaBearingDeg",
+              "seaBearingSource",
+              "zones",
+            ],
+          },
+        },
+        required: ["data"],
+      },
+      ZoneWeatherDto: {
+        type: "object",
+        properties: {
+          zoneId: { type: "integer" },
+          zoneCode: { type: "string" },
+          zoneName: { type: "string" },
+          centerLat: { type: "number" },
+          centerLng: { type: "number" },
+          waveHeightM: { type: "number" },
+          windSpeedKnots: { type: "number" },
+          precipitationMm: { type: "number" },
+          safetyStatus: {
+            type: "string",
+            enum: ["HIJAU_AMAN", "KUNING_WASPADA", "MERAH_BAHAYA"],
+          },
+          isSimulated: { type: "boolean" },
+          weatherId: { type: "integer", nullable: true },
+          recordedAt: { type: "string", format: "date-time" },
+        },
+        required: [
+          "zoneId",
+          "zoneCode",
+          "zoneName",
+          "centerLat",
+          "centerLng",
+          "waveHeightM",
+          "windSpeedKnots",
+          "precipitationMm",
+          "safetyStatus",
+          "isSimulated",
+          "weatherId",
+          "recordedAt",
+        ],
+      },
+      ZonesWeatherResponse: {
+        type: "object",
+        properties: {
+          data: {
+            type: "object",
+            properties: {
+              source: {
+                type: "string",
+                enum: ["open-meteo", "db-snapshot", "fallback"],
+              },
+              fetchedAt: { type: "string", format: "date-time" },
+              isFallback: { type: "boolean" },
+              simulateStorm: { type: "boolean" },
+              zones: {
+                type: "array",
+                items: { $ref: "#/components/schemas/ZoneWeatherDto" },
+              },
+            },
+            required: [
+              "source",
+              "fetchedAt",
+              "isFallback",
+              "simulateStorm",
+              "zones",
+            ],
+          },
+        },
+        required: ["data"],
+      },
+      IntegrationStatusDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", enum: ["meteo", "telegram", "tpi"] },
+          label: { type: "string" },
+          state: { type: "string", enum: ["online", "degraded", "offline"] },
+          detail: { type: "string" },
+          latencyMs: { type: "number", nullable: true },
+        },
+        required: ["id", "label", "state", "detail", "latencyMs"],
+      },
+      SystemStatusResponse: {
+        type: "object",
+        properties: {
+          data: {
+            type: "object",
+            properties: {
+              checkedAt: { type: "string", format: "date-time" },
+              overallState: {
+                type: "string",
+                enum: ["online", "degraded", "offline"],
+              },
+              meteoWaveHeightM: { type: "number", nullable: true },
+              meteoZoneName: { type: "string", nullable: true },
+              meteoIsFallback: { type: "boolean" },
+              integrations: {
+                type: "array",
+                items: { $ref: "#/components/schemas/IntegrationStatusDto" },
+              },
+            },
+            required: [
+              "checkedAt",
+              "overallState",
+              "meteoWaveHeightM",
+              "meteoZoneName",
+              "meteoIsFallback",
+              "integrations",
+            ],
+          },
+        },
+        required: ["data"],
+      },
       MarketPricesResponse: {
         type: "object",
         properties: {
@@ -1184,6 +1763,136 @@ export const openApiDocument = {
           message: { type: "string" },
         },
         required: ["message"],
+      },
+      TripCalculateRequest: {
+        type: "object",
+        required: [
+          "vesselId",
+          "fuelLiters",
+          "iceKg",
+          "departureTime",
+          "durationHours",
+        ],
+        properties: {
+          vesselId: { type: "integer", minimum: 1, example: 1 },
+          fuelLiters: { type: "number", exclusiveMinimum: 0, maximum: 1000, example: 40 },
+          iceKg: { type: "number", minimum: 0, maximum: 2000, example: 50 },
+          departureTime: {
+            type: "string",
+            pattern: "^([01]\\d|2[0-3]):([0-5]\\d)$",
+            example: "04:30",
+          },
+          durationHours: {
+            type: "number",
+            exclusiveMinimum: 0,
+            maximum: 72,
+            example: 8,
+          },
+          simulateStorm: { type: "boolean", default: false, example: false },
+          month: { type: "integer", minimum: 1, maximum: 12, example: 12 },
+        },
+      },
+      TripZoneEvaluation: {
+        type: "object",
+        required: [
+          "zoneId",
+          "zoneCode",
+          "zoneName",
+          "centerLat",
+          "centerLng",
+          "distanceKm",
+          "targets",
+          "tpiPricePerKg",
+          "baseCatchKg",
+          "reachable",
+          "requiredFuelLiters",
+          "blockedByDanger",
+          "waveHeightM",
+          "windSpeedKnots",
+          "safetyStatus",
+          "catchKg",
+          "grossIncome",
+          "fuelCost",
+          "iceCost",
+          "netProfit",
+          "calibrationFactor",
+          "calibrationPct",
+          "completedTripsCount",
+        ],
+        properties: {
+          zoneId: { type: "integer" },
+          zoneCode: { type: "string" },
+          zoneName: { type: "string" },
+          centerLat: { type: "number" },
+          centerLng: { type: "number" },
+          distanceKm: { type: "number" },
+          targets: { type: "array", items: { type: "string" } },
+          tpiPricePerKg: { type: "number" },
+          baseCatchKg: { type: "number" },
+          reachable: { type: "boolean" },
+          requiredFuelLiters: { type: "number" },
+          blockedByDanger: { type: "boolean" },
+          waveHeightM: { type: "number" },
+          windSpeedKnots: { type: "number" },
+          safetyStatus: {
+            type: "string",
+            enum: ["HIJAU_AMAN", "KUNING_WASPADA", "MERAH_BAHAYA"],
+          },
+          catchKg: { type: "number" },
+          grossIncome: { type: "number" },
+          fuelCost: { type: "number" },
+          iceCost: { type: "number" },
+          netProfit: { type: "number" },
+          calibrationFactor: { type: "number" },
+          calibrationPct: { type: "number" },
+          completedTripsCount: { type: "integer" },
+        },
+      },
+      TripCalculateResponse: {
+        type: "object",
+        required: [
+          "vesselId",
+          "vesselName",
+          "homePortName",
+          "homePortLat",
+          "homePortLng",
+          "fuelLiters",
+          "iceKg",
+          "fuelPricePerLiter",
+          "icePricePerKg",
+          "departureTime",
+          "durationHours",
+          "returnEta",
+          "maxRadiusKm",
+          "simulateStorm",
+          "recommendedZoneId",
+          "zones",
+          "cached",
+          "calculatedAt",
+        ],
+        properties: {
+          vesselId: { type: "integer" },
+          vesselName: { type: "string" },
+          homePortName: { type: "string" },
+          homePortLat: { type: "number" },
+          homePortLng: { type: "number" },
+          fuelLiters: { type: "number" },
+          iceKg: { type: "number" },
+          fuelPricePerLiter: { type: "number" },
+          icePricePerKg: { type: "number" },
+          departureTime: { type: "string" },
+          durationHours: { type: "number" },
+          returnEta: { type: "string" },
+          maxRadiusKm: { type: "number" },
+          simulateStorm: { type: "boolean" },
+          recommendedZoneId: { type: "integer", nullable: true },
+          zones: {
+            type: "array",
+            items: { $ref: "#/components/schemas/TripZoneEvaluation" },
+          },
+          cached: { type: "boolean" },
+          calculatedAt: { type: "string", format: "date-time" },
+        },
       },
       ApiErrorResponse: {
         type: "object",

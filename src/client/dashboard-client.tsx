@@ -17,6 +17,12 @@ import {
   type DemoZone,
 } from "@/client/lib/demo-data";
 import {
+  applyWeatherToEvaluation,
+  fetchZonesWeather,
+  findMatchingZoneWeather,
+  type ZonesWeatherPayload,
+} from "@/client/lib/weather-api";
+import {
   analyzeTideHour,
   fetchPelabuhanratuTide,
   formatMeter,
@@ -46,6 +52,7 @@ export default function DashboardClient() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechMessage, setSpeechMessage] = useState<string | null>(null);
   const [currentHour, setCurrentHour] = useState<number>(5);
+  const [weatherData, setWeatherData] = useState<ZonesWeatherPayload | null>(null);
   const [tideDataset, setTideDataset] = useState<TideForecastDataset>(() => ({
     days: getFallbackTideDays(),
     source: "fallback",
@@ -74,13 +81,35 @@ export default function DashboardClient() {
     [tideDataset.days, currentHour],
   );
 
+  useEffect(() => {
+    let active = true;
+    fetchZonesWeather({ simulateStorm: stormMode })
+      .then((payload) => {
+        if (active && payload) setWeatherData(payload);
+      })
+      .catch(() => {
+        // Fallback aman ke evaluasi default demoZones
+      });
+    return () => {
+      active = false;
+    };
+  }, [stormMode]);
+
   const evaluations: ZoneSummaryItem[] = useMemo(
     () =>
-      demoZones.map((zone) => ({
-        zone,
-        result: evaluateZone(zone, 40, 50, stormMode),
-      })),
-    [stormMode],
+      demoZones.map((zone, idx) => {
+        const baseResult = evaluateZone(zone, 40, 50, stormMode);
+        const zoneWeather = findMatchingZoneWeather(
+          zone,
+          idx,
+          weatherData?.zones,
+        );
+        return {
+          zone,
+          result: applyWeatherToEvaluation(baseResult, zoneWeather),
+        };
+      }),
+    [stormMode, weatherData],
   );
 
   const recommended = useMemo(() => {
@@ -204,6 +233,11 @@ export default function DashboardClient() {
               activeZoneId={activeZoneId}
               onSelectZone={setActiveZoneId}
               stormMode={stormMode}
+              isFallback={weatherData?.isFallback ?? false}
+              isSimulated={
+                weatherData?.simulateStorm === true ||
+                (weatherData?.zones.some((z) => z.isSimulated) ?? false)
+              }
             />
 
             <FishermanQuickPanel

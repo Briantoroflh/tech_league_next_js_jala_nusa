@@ -53,15 +53,96 @@ export function adaptWorkspaceZonesToMap(
   });
 }
 
+export interface MapPortLocation {
+  name: string;
+  latLng: [number, number];
+}
+
 interface CartoonZoneMapProps {
   evaluations: ZoneEvaluationItem[];
   activeZoneId: DemoZone["id"];
   maxRadiusKm: number;
   stormMode: boolean;
   onSelectZone: (zoneId: DemoZone["id"]) => void;
+  port?: MapPortLocation;
+  seaBearingDeg?: number | null;
   className?: string;
   compact?: boolean;
   titleBadge?: string;
+}
+
+const EARTH_RADIUS_KM = 6371;
+const SEA_SECTOR_HALF_ANGLE_DEG = 65;
+const SEA_ARC_SEGMENTS = 40;
+
+function toRad(deg: number): number {
+  return (deg * Math.PI) / 180;
+}
+
+function toDeg(rad: number): number {
+  return (rad * 180) / Math.PI;
+}
+
+function destinationLatLng(
+  origin: [number, number],
+  distanceKm: number,
+  bearingDeg: number,
+): [number, number] {
+  const d = distanceKm / EARTH_RADIUS_KM;
+  const brng = toRad(((bearingDeg % 360) + 360) % 360);
+  const lat1 = toRad(origin[0]);
+  const lng1 = toRad(origin[1]);
+
+  const sinLat2 =
+    Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(brng);
+  const lat2 = Math.asin(Math.max(-1, Math.min(1, sinLat2)));
+  const y = Math.sin(brng) * Math.sin(d) * Math.cos(lat1);
+  const x = Math.cos(d) - Math.sin(lat1) * Math.sin(lat2);
+  const lng2 = lng1 + Math.atan2(y, x);
+
+  return [toDeg(lat2), toDeg(lng2)];
+}
+
+/** Hitung bearing (derajat) rata-rata dari dermaga ke seluruh zona agar busur selalu menghadap laut. */
+function inferSeaBearingFromZones(
+  origin: [number, number],
+  evaluations: ZoneEvaluationItem[],
+): number {
+  if (evaluations.length === 0) return 225;
+  let sumSin = 0;
+  let sumCos = 0;
+  const lat1 = toRad(origin[0]);
+
+  for (const item of evaluations) {
+    const lat2 = toRad(item.zone.latLng[0]);
+    const dLng = toRad(item.zone.latLng[1] - origin[1]);
+    const y = Math.sin(dLng) * Math.cos(lat2);
+    const x =
+      Math.cos(lat1) * Math.sin(lat2) -
+      Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+    const brng = Math.atan2(y, x);
+    sumSin += Math.sin(brng);
+    sumCos += Math.cos(brng);
+  }
+
+  return (toDeg(Math.atan2(sumSin, sumCos)) + 360) % 360;
+}
+
+function buildSeaArcPoints(
+  origin: [number, number],
+  radiusKm: number,
+  centerBearingDeg: number,
+  halfAngleDeg = SEA_SECTOR_HALF_ANGLE_DEG,
+  segments = SEA_ARC_SEGMENTS,
+): [number, number][] {
+  const points: [number, number][] = [];
+  const startDeg = centerBearingDeg - halfAngleDeg;
+  const stepDeg = (halfAngleDeg * 2) / segments;
+
+  for (let i = 0; i <= segments; i += 1) {
+    points.push(destinationLatLng(origin, radiusKm, startDeg + i * stepDeg));
+  }
+  return points;
 }
 
 const ZONE_COLORS: Record<
@@ -88,8 +169,11 @@ const ZONE_COLORS: Record<
   },
 };
 
-function getBayBoundsCoordinates(evaluations: ZoneEvaluationItem[]): [number, number][] {
-  return [DEMO_PORT.latLng, ...evaluations.map((e) => e.zone.latLng)];
+function getBayBoundsCoordinates(
+  evaluations: ZoneEvaluationItem[],
+  portLatLng: [number, number],
+): [number, number][] {
+  return [portLatLng, ...evaluations.map((e) => e.zone.latLng)];
 }
 
 const ESRI_TILE_URL =
@@ -127,11 +211,12 @@ function attachCartoonTiles(Lmod: typeof L, map: L.Map) {
 function fitBayBounds(
   map: L.Map,
   evaluations: ZoneEvaluationItem[],
+  portLatLng: [number, number],
   compact = false,
   animate = false,
 ) {
   const narrow = map.getSize().x < 440;
-  map.fitBounds(getBayBoundsCoordinates(evaluations), {
+  map.fitBounds(getBayBoundsCoordinates(evaluations, portLatLng), {
     paddingTopLeft: compact
       ? [28, 34]
       : narrow
@@ -289,81 +374,97 @@ function drawMapOverlays(
   evaluations: ZoneEvaluationItem[],
   activeZoneId: DemoZone["id"],
   maxRadiusKm: number,
+  port: MapPortLocation,
+  seaBearingDeg: number | null | undefined,
   onSelect: (zoneId: DemoZone["id"]) => void,
   compact = false,
 ) {
   group.clearLayers();
 
-  // 1) Radius jangkauan BBM + cincin radar jarak dari Dermaga Pelabuhanratu
-  for (const factor of [0.45, 0.72]) {
-    Lmod.circle(DEMO_PORT.latLng, {
-      radius: maxRadiusKm * 1000 * factor,
-      color: "#0e7490",
-      weight: 1,
-      dashArray: "3 5",
-      fill: false,
-      opacity: 0.35,
+  const resolvedBearing =
+    typeof seaBearingDeg === "number" && Number.isFinite(seaBearingDeg)
+      ? seaBearingDeg
+      : inferSeaBearingFromZones(port.latLng, evaluations);
+
+  if (evaluations.length > 0) {
+    // 1) Sektor jangkauan BBM & busur radar hanya mengarah ke laut (tidak masuk daratan)
+    for (const factor of [0.45, 0.72]) {
+      const arcPts = buildSeaArcPoints(
+        port.latLng,
+        maxRadiusKm * factor,
+        resolvedBearing,
+      );
+      Lmod.polyline(arcPts, {
+        color: "#0e7490",
+        weight: 1,
+        dashArray: "3 5",
+        opacity: 0.4,
+        interactive: false,
+      }).addTo(group);
+    }
+
+    const outerArcPts = buildSeaArcPoints(
+      port.latLng,
+      maxRadiusKm,
+      resolvedBearing,
+    );
+    Lmod.polygon([port.latLng, ...outerArcPts], {
+      color: "#1f3c8f",
+      weight: 2,
+      dashArray: "7 6",
+      fillColor: "#06b6d4",
+      fillOpacity: 0.14,
       interactive: false,
     }).addTo(group);
-  }
 
-  Lmod.circle(DEMO_PORT.latLng, {
-    radius: maxRadiusKm * 1000,
-    color: "#1f3c8f",
-    weight: 2,
-    dashArray: "7 6",
-    fillColor: "#06b6d4",
-    fillOpacity: 0.12,
-    interactive: false,
-  }).addTo(group);
+    // 2) Rute pelayaran animasi ke zona terpilih
+    const activeItem = evaluations.find((e) => e.zone.id === activeZoneId);
+    if (activeItem) {
+      Lmod.polyline([port.latLng, activeItem.zone.latLng], {
+        color: "#ff6d00",
+        weight: 3.5,
+        dashArray: "8 8",
+        opacity: 0.92,
+        className: "jn-route-dash",
+        interactive: false,
+      }).addTo(group);
+    }
 
-  // 2) Rute pelayaran animasi ke zona terpilih
-  const activeItem = evaluations.find((e) => e.zone.id === activeZoneId);
-  if (activeItem) {
-    Lmod.polyline([DEMO_PORT.latLng, activeItem.zone.latLng], {
-      color: "#ff6d00",
-      weight: 3.5,
-      dashArray: "8 8",
-      opacity: 0.92,
-      className: "jn-route-dash",
-      interactive: false,
-    }).addTo(group);
-  }
+    // 3) Lingkaran + stiker kartun tiap zona
+    for (const item of evaluations) {
+      const { zone, result } = item;
+      const isSelected = zone.id === activeZoneId;
+      const colors = ZONE_COLORS[result.waveStatus];
+      const disabled = result.blockedByDanger || !result.reachable;
 
-  // 3) Lingkaran + stiker kartun tiap zona
-  for (const item of evaluations) {
-    const { zone, result } = item;
-    const isSelected = zone.id === activeZoneId;
-    const colors = ZONE_COLORS[result.waveStatus];
-    const disabled = result.blockedByDanger || !result.reachable;
+      const circle = Lmod.circle(zone.latLng, {
+        radius: isSelected ? 4100 : 3300,
+        color: colors.stroke,
+        weight: isSelected ? 3 : 2,
+        fillColor: colors.fill,
+        fillOpacity: disabled ? 0.16 : isSelected ? 0.34 : 0.22,
+      }).addTo(group);
 
-    const circle = Lmod.circle(zone.latLng, {
-      radius: isSelected ? 4100 : 3300,
-      color: colors.stroke,
-      weight: isSelected ? 3 : 2,
-      fillColor: colors.fill,
-      fillOpacity: disabled ? 0.16 : isSelected ? 0.34 : 0.22,
-    }).addTo(group);
+      const marker = Lmod.marker(zone.latLng, {
+        icon: Lmod.divIcon({
+          className: "",
+          html: buildZoneStickerHtml(item, isSelected, compact),
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        }),
+        zIndexOffset: isSelected ? 500 : 100,
+      }).addTo(group);
 
-    const marker = Lmod.marker(zone.latLng, {
-      icon: Lmod.divIcon({
-        className: "",
-        html: buildZoneStickerHtml(item, isSelected, compact),
-        iconSize: [0, 0],
-        iconAnchor: [0, 0],
-      }),
-      zIndexOffset: isSelected ? 500 : 100,
-    }).addTo(group);
-
-    if (!disabled) {
-      const handleSelect = () => onSelect(zone.id);
-      circle.on("click", handleSelect);
-      marker.on("click", handleSelect);
+      if (!disabled) {
+        const handleSelect = () => onSelect(zone.id);
+        circle.on("click", handleSelect);
+        marker.on("click", handleSelect);
+      }
     }
   }
 
-  // 4) Stiker Dermaga Pelabuhanratu
-  Lmod.marker(DEMO_PORT.latLng, {
+  // 4) Stiker dermaga aktif (label ringkas agar tidak menumpuk Zona A; nama lengkap ada di badge kiri atas)
+  Lmod.marker(port.latLng, {
     icon: Lmod.divIcon({
       className: "",
       html: buildPortStickerHtml("Dermaga"),
@@ -381,26 +482,55 @@ export function CartoonZoneMap({
   maxRadiusKm,
   stormMode,
   onSelectZone,
+  port,
+  seaBearingDeg,
   className = "min-h-[340px]",
   compact = false,
-  titleBadge = "Peta Global · Teluk Pelabuhanratu",
+  titleBadge,
 }: CartoonZoneMapProps) {
+  const activePort: MapPortLocation = port ?? DEMO_PORT;
+  const portLat = activePort.latLng[0];
+  const portLng = activePort.latLng[1];
+  const resolvedTitleBadge =
+    titleBadge ?? `Peta Global · ${activePort.name}`;
+
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const leafletRef = useRef<typeof L | null>(null);
   const overlayGroupRef = useRef<L.LayerGroup | null>(null);
+  const lastPortRef = useRef<string>(`${portLat},${portLng}`);
+  const lastHasZonesRef = useRef<boolean>(evaluations.length > 0);
+  const hasZones = evaluations.length > 0;
 
   const latestRef = useRef({
     evaluations,
     activeZoneId,
     maxRadiusKm,
+    port: activePort,
+    seaBearingDeg,
     compact,
     onSelectZone,
   });
 
   useEffect(() => {
-    latestRef.current = { evaluations, activeZoneId, maxRadiusKm, compact, onSelectZone };
-  }, [evaluations, activeZoneId, maxRadiusKm, compact, onSelectZone]);
+    latestRef.current = {
+      evaluations,
+      activeZoneId,
+      maxRadiusKm,
+      port: activePort,
+      seaBearingDeg,
+      compact,
+      onSelectZone,
+    };
+  }, [
+    evaluations,
+    activeZoneId,
+    maxRadiusKm,
+    activePort,
+    seaBearingDeg,
+    compact,
+    onSelectZone,
+  ]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -416,7 +546,7 @@ export function CartoonZoneMap({
       leafletRef.current = Lmod;
 
       const map = Lmod.map(containerRef.current, {
-        center: [-7.08, 106.4],
+        center: latestRef.current.port.latLng,
         zoom: 11,
         minZoom: 2,
         maxZoom: 15,
@@ -426,7 +556,12 @@ export function CartoonZoneMap({
       });
 
       attachCartoonTiles(Lmod, map);
-      fitBayBounds(map, latestRef.current.evaluations, latestRef.current.compact);
+      fitBayBounds(
+        map,
+        latestRef.current.evaluations,
+        latestRef.current.port.latLng,
+        latestRef.current.compact,
+      );
 
       const overlayGroup = Lmod.layerGroup().addTo(map);
       mapRef.current = map;
@@ -438,6 +573,8 @@ export function CartoonZoneMap({
         latestRef.current.evaluations,
         latestRef.current.activeZoneId,
         latestRef.current.maxRadiusKm,
+        latestRef.current.port,
+        latestRef.current.seaBearingDeg,
         (id) => latestRef.current.onSelectZone(id),
         latestRef.current.compact,
       );
@@ -445,7 +582,12 @@ export function CartoonZoneMap({
       if ("ResizeObserver" in window && containerRef.current) {
         resizeObs = new ResizeObserver(() => {
           map.invalidateSize({ animate: false });
-          fitBayBounds(map, latestRef.current.evaluations, latestRef.current.compact);
+          fitBayBounds(
+            map,
+            latestRef.current.evaluations,
+            latestRef.current.port.latLng,
+            latestRef.current.compact,
+          );
         });
         resizeObs.observe(containerRef.current);
       }
@@ -471,14 +613,35 @@ export function CartoonZoneMap({
       evaluations,
       activeZoneId,
       maxRadiusKm,
+      activePort,
+      seaBearingDeg,
       (id) => latestRef.current.onSelectZone(id),
       compact,
     );
-  }, [evaluations, activeZoneId, maxRadiusKm, compact]);
+
+    const portKey = `${portLat},${portLng}`;
+    const portChanged = lastPortRef.current !== portKey;
+    const zonesToggled = lastHasZonesRef.current !== hasZones;
+    if (mapRef.current && (portChanged || zonesToggled)) {
+      lastPortRef.current = portKey;
+      lastHasZonesRef.current = hasZones;
+      fitBayBounds(mapRef.current, evaluations, [portLat, portLng], compact, true);
+    }
+  }, [
+    evaluations,
+    hasZones,
+    activeZoneId,
+    maxRadiusKm,
+    activePort,
+    seaBearingDeg,
+    portLat,
+    portLng,
+    compact,
+  ]);
 
   const handleResetView = () => {
     if (mapRef.current) {
-      fitBayBounds(mapRef.current, evaluations, compact, true);
+      fitBayBounds(mapRef.current, evaluations, activePort.latLng, compact, true);
     }
   };
 
@@ -500,10 +663,10 @@ export function CartoonZoneMap({
           }`}
         >
           <Globe2 className={compact ? "size-3 text-navy-700" : "size-3.5 text-navy-700"} aria-hidden />
-          {titleBadge}
+          {resolvedTitleBadge}
         </span>
 
-        {!compact && (
+        {!compact && hasZones && (
           <div className="flex flex-wrap items-center gap-2 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-700 shadow-xs">
             <span className="flex items-center gap-1">
               <i className="size-2 rounded-full bg-safe-500" /> Aman (&lt;1,2m)
@@ -525,41 +688,42 @@ export function CartoonZoneMap({
         }`}
       >
         <div>
-          {stormMode ? (
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border-2 border-slate-900 bg-danger-500 font-bold text-white shadow-[0_2px_0_#0f172a] ${
-                compact ? "px-2 py-0.5 text-[10px]" : "px-3 py-1 text-[11px]"
-              }`}
-            >
-              <AlertTriangle className="size-3" aria-hidden />
-              Zona C (&gt;1,8 m) dihindari
-            </span>
-          ) : (
-            !compact && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-700 shadow-xs">
-                <span className="h-0.5 w-3 border-t-2 border-dashed border-navy-700" aria-hidden />
-                Jarak solar
-                <span className="text-slate-300" aria-hidden>
-                  ·
-                </span>
-                <span className="h-0.5 w-3 border-t-2 border-dashed border-[#ff6d00]" aria-hidden />
-                Rute kapal
+          {hasZones &&
+            (stormMode ? (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border-2 border-slate-900 bg-danger-500 font-bold text-white shadow-[0_2px_0_#0f172a] ${
+                  compact ? "px-2 py-0.5 text-[10px]" : "px-3 py-1 text-[11px]"
+                }`}
+              >
+                <AlertTriangle className="size-3" aria-hidden />
+                Zona C (&gt;1,8 m) dihindari
               </span>
-            )
-          )}
+            ) : (
+              !compact && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-700 shadow-xs">
+                  <span className="h-0.5 w-3 border-t-2 border-dashed border-navy-700" aria-hidden />
+                  Jarak solar
+                  <span className="text-slate-300" aria-hidden>
+                    ·
+                  </span>
+                  <span className="h-0.5 w-3 border-t-2 border-dashed border-[#ff6d00]" aria-hidden />
+                  Rute kapal
+                </span>
+              )
+            ))}
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleResetView}
-            title="Pusatkan kembali ke Teluk Pelabuhanratu"
+            title={`Pusatkan kembali ke ${activePort.name}`}
             className={`inline-flex items-center gap-1 rounded-xl border border-slate-900/20 bg-white/95 font-bold text-navy-800 shadow-sm transition hover:bg-navy-50 active:scale-95 ${
               compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1.5 text-[11px]"
             }`}
           >
             <Crosshair className="size-3.5" aria-hidden />
-            <span className="hidden sm:inline">Fokus Teluk</span>
+            <span className="hidden sm:inline">Fokus Dermaga</span>
           </button>
 
           <div className="inline-flex overflow-hidden rounded-xl border border-slate-900/20 bg-white/95 shadow-sm">

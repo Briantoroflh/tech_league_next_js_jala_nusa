@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
+import { mapKkpDatasetRecords } from "../modules/market-sync/model/kkp-dataset-mapper";
 
 export const DEMO_ACCOUNT_CONFIG = {
   authUserId: "demo-user-pak-budi",
@@ -69,6 +70,27 @@ const SEED_PORTS = [
     portName: "Dermaga Benoa",
     latitude: "-8.742800",
     longitude: "115.211600",
+  },
+] as const;
+
+const SEED_FISHING_ZONES = [
+  {
+    zoneCode: "ZONA_A",
+    zoneName: "Pesisir Selatan",
+    centerLat: "-7.022000",
+    centerLng: "106.475000",
+  },
+  {
+    zoneCode: "ZONA_B",
+    zoneName: "Perairan Teluk Timur",
+    centerLat: "-7.105000",
+    centerLng: "106.352000",
+  },
+  {
+    zoneCode: "ZONA_C",
+    zoneName: "Lepas Karang Barat",
+    centerLat: "-7.212000",
+    centerLng: "106.205000",
   },
 ] as const;
 
@@ -363,9 +385,98 @@ async function seed() {
         email: schema.users.email,
       });
 
+    console.log("Seeding master fishing zones & fish species...");
+    const zoneIds: number[] = [];
+
+    for (const zone of SEED_FISHING_ZONES) {
+      const [upsertedZone] = await db
+        .insert(schema.fishingZones)
+        .values({
+          zoneCode: zone.zoneCode,
+          zoneName: zone.zoneName,
+          centerLat: zone.centerLat,
+          centerLng: zone.centerLng,
+        })
+        .onConflictDoUpdate({
+          target: schema.fishingZones.zoneCode,
+          set: {
+            zoneName: zone.zoneName,
+            centerLat: zone.centerLat,
+            centerLng: zone.centerLng,
+          },
+        })
+        .returning({ zoneId: schema.fishingZones.zoneId });
+
+      zoneIds.push(upsertedZone.zoneId);
+    }
+
+    const datasetEntries = mapKkpDatasetRecords();
+    const currentMonth = new Date().getMonth() + 1;
+    const effectiveDate = new Date().toISOString().slice(0, 10);
+    let seededFishCount = 0;
+
+    for (const entry of datasetEntries) {
+      const [upsertedFish] = await db
+        .insert(schema.fishSpecies)
+        .values({ commonName: entry.commonName })
+        .onConflictDoUpdate({
+          target: schema.fishSpecies.commonName,
+          set: { commonName: entry.commonName },
+        })
+        .returning({ fishId: schema.fishSpecies.fishId });
+
+      seededFishCount += 1;
+
+      await db
+        .insert(schema.fishMarketPrices)
+        .values({
+          fishId: upsertedFish.fishId,
+          portId: pelabuhanratuPortId,
+          pricePerKg: entry.pricePerKg.toFixed(2),
+          effectiveDate,
+          dataSource: entry.dataSource,
+          syncedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [
+            schema.fishMarketPrices.fishId,
+            schema.fishMarketPrices.portId,
+            schema.fishMarketPrices.effectiveDate,
+          ],
+          set: {
+            pricePerKg: entry.pricePerKg.toFixed(2),
+            dataSource: entry.dataSource,
+            syncedAt: now,
+          },
+        });
+
+      for (const zoneId of zoneIds) {
+        await db
+          .insert(schema.zoneFishSeasons)
+          .values({
+            zoneId,
+            fishId: upsertedFish.fishId,
+            monthNumber: currentMonth,
+            baselineCatchKg: entry.baselineCatchKg.toFixed(2),
+          })
+          .onConflictDoUpdate({
+            target: [
+              schema.zoneFishSeasons.zoneId,
+              schema.zoneFishSeasons.fishId,
+              schema.zoneFishSeasons.monthNumber,
+            ],
+            set: {
+              baselineCatchKg: entry.baselineCatchKg.toFixed(2),
+            },
+          });
+      }
+    }
+
     console.log("Seed Modul 01 selesai:", {
       rolesCount: roleMap.size,
       portsCount: portMap.size,
+      zonesCount: zoneIds.length,
+      fishSpeciesCount: seededFishCount,
       demoNelayanEmail: demoUser.email,
       demoNelayanUserId: demoUser.userId,
       demoPetugasEmail: petugasUser.email,
