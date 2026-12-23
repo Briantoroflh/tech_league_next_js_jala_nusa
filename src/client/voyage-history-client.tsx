@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Anchor,
   CalendarDays,
@@ -26,6 +26,12 @@ import { Card, CardTitle } from "@/client/components/card";
 import BoatIllustration from "@/client/components/boat-illustration";
 import { CartoonRoutePinMap } from "@/client/components/map/cartoon-zone-map";
 import { DEMO_PORT, demoZones } from "@/client/lib/demo-data";
+import {
+  fetchTripDetail,
+  fetchTripsList,
+  type TripDetailData,
+  type TripListItem,
+} from "@/client/lib/trips-api";
 import { useWorkspaceTime } from "@/client/workspace-time-provider";
 
 type VoyageStatus = "Selesai" | "Terlambat";
@@ -321,8 +327,120 @@ export default function VoyageHistoryClient() {
   const [pageSize, setPageSize] = useState(5);
   const [selectedId, setSelectedId] = useState(voyages[0].id);
   const [copyMessage, setCopyMessage] = useState("");
+  const [apiTrips, setApiTrips] = useState<TripListItem[] | null>(null);
+  const [apiTotalItems, setApiTotalItems] = useState<number>(0);
+  const [apiTotalPages, setApiTotalPages] = useState<number>(1);
+  const [selectedDetail, setSelectedDetail] = useState<TripDetailData | null>(
+    null,
+  );
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+
+  const mapApiItemToVoyage = (item: TripListItem): Voyage => {
+    const dep = new Date(item.plannedDepartureAt);
+    const ret = new Date(item.actualReturnAt ?? item.estimatedReturnAt);
+    const daysAgo = Math.max(
+      0,
+      Math.floor((Date.now() - dep.getTime()) / 86_400_000),
+    );
+    const dateFormatter = new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+    const timeFormatter = new Intl.DateTimeFormat("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    return {
+      id: item.tripCode,
+      status: item.status === "OVERDUE" || item.hasOverdueAlert ? "Terlambat" : "Selesai",
+      vessel: item.vesselName,
+      date: dateFormatter.format(dep),
+      daysAgo,
+      departure: timeFormatter.format(dep),
+      returnTime: timeFormatter.format(ret),
+      zone: item.targetZoneCode,
+      region: item.targetZoneName,
+      catch: item.targetFishes.length > 0 ? item.targetFishes.join(" & ") : "Campuran",
+      profit: item.actualProfit ?? item.estimatedNetProfit,
+      distance: Math.round(item.distanceKm),
+      duration: item.durationLabel,
+      fuel: Math.round(item.fuelLiters),
+    };
+  };
+
+  useEffect(() => {
+    let active = true;
+    setIsLoadingHistory(true);
+    const apiStatus =
+      status === "Selesai"
+        ? "COMPLETED"
+        : status === "Terlambat"
+          ? "OVERDUE"
+          : undefined;
+    const apiRange =
+      range === "30" || range === "90" ? range : "all";
+
+    fetchTripsList({
+      range: apiRange,
+      status: apiStatus,
+      q: query.trim() || undefined,
+      page,
+      pageSize,
+    })
+      .then((res) => {
+        if (!active) return;
+        setApiTrips(res.items);
+        setApiTotalItems(res.pagination.totalItems);
+        setApiTotalPages(res.pagination.totalPages);
+        if (res.items.length > 0) {
+          setSelectedId(res.items[0].tripCode);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setApiTrips(null);
+      })
+      .finally(() => {
+        if (active) setIsLoadingHistory(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [range, status, query, page, pageSize]);
+
+  const useServerData = apiTrips !== null && apiTrips.length > 0;
+
+  useEffect(() => {
+    if (!useServerData || !apiTrips) {
+      setSelectedDetail(null);
+      return;
+    }
+    const match = apiTrips.find((t) => t.tripCode === selectedId) ?? apiTrips[0];
+    if (!match) return;
+
+    let active = true;
+    fetchTripDetail(match.tripId)
+      .then((detail) => {
+        if (active) setSelectedDetail(detail);
+      })
+      .catch(() => {
+        if (active) setSelectedDetail(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [useServerData, apiTrips, selectedId]);
 
   const filteredVoyages = useMemo(() => {
+    if (useServerData && apiTrips) {
+      const mapped = apiTrips.map(mapApiItemToVoyage);
+      return vessel === "all"
+        ? mapped
+        : mapped.filter((v) => v.vessel === vessel);
+    }
+
     const normalizedQuery = query.trim().toLocaleLowerCase("id-ID");
 
     return voyages.filter((voyage) => {
@@ -337,17 +455,22 @@ export default function VoyageHistoryClient() {
 
       return matchesRange && matchesVessel && matchesStatus && matchesQuery;
     });
-  }, [query, range, status, vessel]);
+  }, [useServerData, apiTrips, query, range, status, vessel]);
 
-  const pageCount = Math.max(1, Math.ceil(filteredVoyages.length / pageSize));
+  const pageCount = useServerData
+    ? Math.max(1, apiTotalPages)
+    : Math.max(1, Math.ceil(filteredVoyages.length / pageSize));
   const currentPage = Math.min(page, pageCount);
-  const pageVoyages = filteredVoyages.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
-  );
+  const pageVoyages = useServerData
+    ? filteredVoyages
+    : filteredVoyages.slice(
+        (currentPage - 1) * pageSize,
+        currentPage * pageSize,
+      );
   const selectedVoyage =
     filteredVoyages.find((voyage) => voyage.id === selectedId) ??
     filteredVoyages[0];
+  const displayTotalCount = useServerData ? apiTotalItems : filteredVoyages.length;
 
   const totalProfit = useMemo(
     () => filteredVoyages.reduce((sum, item) => sum + item.profit, 0),
@@ -417,7 +540,7 @@ export default function VoyageHistoryClient() {
             <div className="min-w-0">
               <p className="text-xs font-semibold text-muted">Total Perjalanan</p>
               <p className="text-lg font-extrabold text-ink tabular-nums">
-                {filteredVoyages.length} kali
+                {displayTotalCount} kali
               </p>
             </div>
           </div>
@@ -536,7 +659,7 @@ export default function VoyageHistoryClient() {
               icon={<ClipboardList size={21} />}
               aside={
                 <span className="text-xs font-semibold text-muted">
-                  {filteredVoyages.length} perjalanan
+                  {isLoadingHistory ? "Memuat..." : `${displayTotalCount} perjalanan`}
                 </span>
               }
             >
@@ -784,15 +907,30 @@ export default function VoyageHistoryClient() {
                       </span>
                     </div>
                     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {checklistItems.map((item) => (
+                      {(selectedDetail && selectedDetail.checklist.length > 0
+                        ? selectedDetail.checklist.map((item) => ({
+                            key: String(item.itemId),
+                            label: item.itemName,
+                            checked: item.isChecked,
+                          }))
+                        : checklistItems.map((item) => ({
+                            key: item,
+                            label: item,
+                            checked: true,
+                          }))
+                      ).map((item) => (
                         <li
-                          key={item}
+                          key={item.key}
                           className="flex items-center gap-2 text-xs font-semibold text-ink"
                         >
-                          <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
+                          <span
+                            className={`grid size-4.5 shrink-0 place-items-center rounded-full text-white ${
+                              item.checked ? "bg-emerald-500" : "bg-slate-300"
+                            }`}
+                          >
                             <Check size={11} strokeWidth={3} />
                           </span>
-                          {item}
+                          {item.label}
                         </li>
                       ))}
                     </ul>

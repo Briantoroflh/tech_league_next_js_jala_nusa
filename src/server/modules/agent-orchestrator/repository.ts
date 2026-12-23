@@ -1,10 +1,11 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { Database } from "@/server/db";
-import { jobs, jobTraces, users } from "@/server/db/jalanusa-schema";
+import { jobs, jobTraces, roles, users } from "@/server/db/jalanusa-schema";
 import type { TripPlanDraftModel } from "./model/trip-plan-draft-model";
 
 export interface PlanningJobRow {
   jobId: number;
+  triggeredBy: number | null;
   status:
     | "PENDING"
     | "RUNNING"
@@ -32,6 +33,70 @@ export class AgentOrchestratorRepository {
       .limit(1);
 
     return row ?? null;
+  }
+
+  async findUserWithRoleByEmail(
+    email: string,
+  ): Promise<{ userId: number; fullName: string; roleCode: string } | null> {
+    const [row] = await this.db
+      .select({
+        userId: users.userId,
+        fullName: users.fullName,
+        roleCode: roles.roleCode,
+      })
+      .from(users)
+      .leftJoin(roles, eq(users.roleId, roles.roleId))
+      .where(eq(users.email, email))
+      .limit(1);
+
+    if (!row) return null;
+    return {
+      userId: row.userId,
+      fullName: row.fullName,
+      roleCode: row.roleCode ?? "NELAYAN",
+    };
+  }
+
+  async findPendingPlanningJobs(input: {
+    triggeredByUserId?: number;
+    vesselId?: number;
+    limit?: number;
+  }): Promise<PlanningJobRow[]> {
+    const conditions = [
+      eq(jobs.jobType, "TRIP_PLANNING"),
+      eq(jobs.status, "WAITING_HITL"),
+    ];
+
+    if (input.triggeredByUserId !== undefined) {
+      conditions.push(eq(jobs.triggeredBy, input.triggeredByUserId));
+    }
+
+    if (input.vesselId !== undefined) {
+      conditions.push(
+        sql`${jobs.result}->>'vesselId' = ${String(input.vesselId)}`,
+      );
+    }
+
+    const rows = await this.db
+      .select({
+        jobId: jobs.jobId,
+        triggeredBy: jobs.triggeredBy,
+        status: jobs.status,
+        tripId: jobs.tripId,
+        result: jobs.result,
+      })
+      .from(jobs)
+      .where(and(...conditions))
+      .orderBy(desc(jobs.jobId))
+      .limit(input.limit ?? 30);
+
+    return rows.map((row) => ({
+      jobId: row.jobId,
+      triggeredBy: row.triggeredBy ?? null,
+      status: row.status,
+      tripId: row.tripId ?? null,
+      result: (row.result as TripPlanDraftModel | null) ?? null,
+    }));
   }
 
   async createPlanningJob(input: {
@@ -120,6 +185,7 @@ export class AgentOrchestratorRepository {
     const [row] = await this.db
       .select({
         jobId: jobs.jobId,
+        triggeredBy: jobs.triggeredBy,
         status: jobs.status,
         tripId: jobs.tripId,
         result: jobs.result,
@@ -135,6 +201,7 @@ export class AgentOrchestratorRepository {
 
     return {
       jobId: row.jobId,
+      triggeredBy: row.triggeredBy ?? null,
       status: row.status,
       tripId: row.tripId ?? null,
       result: (row.result as TripPlanDraftModel | null) ?? null,
@@ -178,5 +245,20 @@ export class AgentOrchestratorRepository {
         completedAt: new Date(),
       })
       .where(eq(jobs.jobId, jobId));
+  }
+
+  async cancelPendingPlanningJob(jobId: number): Promise<boolean> {
+    const updated = await this.db
+      .update(jobs)
+      .set({
+        status: "CANCELLED",
+        completedAt: new Date(),
+      })
+      .where(
+        sql`${jobs.jobId} = ${jobId} AND ${jobs.status} = 'WAITING_HITL'`,
+      )
+      .returning({ jobId: jobs.jobId });
+
+    return updated.length > 0;
   }
 }

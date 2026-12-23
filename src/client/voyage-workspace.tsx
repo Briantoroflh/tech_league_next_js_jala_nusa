@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   Anchor,
@@ -11,10 +11,12 @@ import {
   ChevronRight,
   ClipboardCheck,
   Clock,
+  CloudOff,
   ExternalLink,
   History,
   LocateFixed,
   MapPin,
+  RefreshCw,
   RotateCcw,
   Send,
   ShieldAlert,
@@ -31,6 +33,21 @@ import {
   useJalaNusaState,
 } from "@/client/lib/jalanusa-store";
 import { LiveAgentTrace, type TraceStepItem } from "@/client/components/live-agent-trace";
+import { useChecklist } from "@/client/checklist-provider";
+import {
+  postTripCheckin,
+  type CheckinTripResponse,
+} from "@/client/lib/trips-api";
+import {
+  clearOfflineGpsQueue,
+  enqueueOfflineGps,
+  getOfflineGpsQueue,
+  patchResolveWatchdogAlert,
+  postTriggerOverdueWatchdog,
+  postTripGpsBatch,
+  postTripGpsSingle,
+  type ClientGpsSignalState,
+} from "@/client/lib/watchdog-offline-gps";
 import { useVesselSession } from "@/client/vessel-session-provider";
 
 const CATEGORY_LABEL = {
@@ -42,6 +59,14 @@ const CATEGORY_LABEL = {
 export function VoyageWorkspace() {
   const state = useJalaNusaState();
   const { activeRole } = useVesselSession();
+  const {
+    activeTrip: serverTrip,
+    isSyncedWithServer,
+    syncError,
+    clearSyncError,
+    toggleItemById,
+    refreshActiveTrip,
+  } = useChecklist();
   const trip = state.activeTrip;
   const isPetugas = activeRole === "PETUGAS_DERMAGA";
 
@@ -49,58 +74,373 @@ export function VoyageWorkspace() {
   const [sliderVal, setSliderVal] = useState(0);
   const [actualProfitInput, setActualProfitInput] = useState(740_000);
   const [sarNoted, setSarNoted] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [checkinError, setCheckinError] = useState<string | null>(null);
+  const [softWarningPending, setSoftWarningPending] = useState(false);
+  const [lastCheckinResult, setLastCheckinResult] =
+    useState<CheckinTripResponse | null>(null);
+  const [gpsSignalState, setGpsSignalState] =
+    useState<ClientGpsSignalState>("ONLINE");
+  const [offlineQueueCount, setOfflineQueueCount] = useState(0);
+  const [syncingGps, setSyncingGps] = useState(false);
+  const [watchdogBusy, setWatchdogBusy] = useState(false);
+  const [watchdogNotice, setWatchdogNotice] = useState<string | null>(null);
 
-  const handleRecordGps = () => {
-    if (!trip) return;
+  const serverTripId = serverTrip?.tripId ?? null;
+
+  const syncOfflineGpsQueue = useCallback(async () => {
+    if (!serverTripId || !isSyncedWithServer) return;
+    const queue = getOfflineGpsQueue(serverTripId);
+    setOfflineQueueCount(queue.length);
+    if (queue.length === 0) return;
+
+    setSyncingGps(true);
+    try {
+      const res = await postTripGpsBatch(serverTripId, queue);
+      clearOfflineGpsQueue(serverTripId);
+      setOfflineQueueCount(0);
+      setGpsSignalState("ONLINE");
+      setWatchdogNotice(
+        `Berhasil menyinkronkan ${res.savedCount} titik GPS offline ke server.`,
+      );
+      await refreshActiveTrip();
+    } catch {
+      setGpsSignalState("OFFLINE");
+    } finally {
+      setSyncingGps(false);
+    }
+  }, [serverTripId, isSyncedWithServer, refreshActiveTrip]);
+
+  useEffect(() => {
+    if (!serverTripId) {
+      setOfflineQueueCount(0);
+      return;
+    }
+    setOfflineQueueCount(getOfflineGpsQueue(serverTripId).length);
+    setGpsSignalState(navigator.onLine ? "ONLINE" : "OFFLINE");
+
+    const onOnline = () => {
+      setGpsSignalState("ONLINE");
+      void syncOfflineGpsQueue();
+    };
+    const onOffline = () => setGpsSignalState("OFFLINE");
+
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, [serverTripId, syncOfflineGpsQueue]);
+
+  const estimatedBaseProfit = serverTrip
+    ? serverTrip.estimatedNetProfit
+    : (trip?.estimatedNetProfit ?? 0);
+
+  const needsSoftWarning =
+    estimatedBaseProfit > 0 &&
+    (actualProfitInput === 0 || actualProfitInput > estimatedBaseProfit * 3);
+
+  const executeCheckIn = async (viaOverride = false) => {
+    if (serverTrip && isSyncedWithServer) {
+      if (needsSoftWarning && !softWarningPending && !viaOverride) {
+        setSoftWarningPending(true);
+        setSliderVal(0);
+        return;
+      }
+
+      setCheckingIn(true);
+      setCheckinError(null);
+      setSoftWarningPending(false);
+      try {
+        const res = await postTripCheckin(serverTrip.tripId, actualProfitInput);
+        setLastCheckinResult(res);
+        setSliderVal(0);
+        setSarNoted(false);
+        await refreshActiveTrip();
+      } catch (err) {
+        setCheckinError(
+          err instanceof Error ? err.message : "Gagal melakukan Check-In.",
+        );
+        setSliderVal(0);
+      } finally {
+        setCheckingIn(false);
+      }
+      return;
+    }
+
+    if (trip) {
+      completeTripAndLearn(
+        actualProfitInput,
+        viaOverride || isPetugas ? "Petugas Dermaga" : "Nakhoda",
+      );
+      setSliderVal(0);
+      setSarNoted(false);
+    }
+  };
+
+  const persistGpsPoint = async (
+    lat: number,
+    lng: number,
+    source: "browser" | "pesisir",
+  ) => {
+    const nowIso = new Date().toISOString();
     const nowTime =
-      new Date().toLocaleTimeString("id-ID", {
+      new Date(nowIso).toLocaleTimeString("id-ID", {
         hour: "2-digit",
         minute: "2-digit",
       }) + " WIB";
 
-    if (!("geolocation" in navigator)) {
-      recordLastKnownGps({
-        lat: -7.0512,
-        lng: 106.468,
-        recordedAt: nowTime,
-        source: "pesisir",
+    recordLastKnownGps({
+      lat,
+      lng,
+      recordedAt: nowTime,
+      source,
+    });
+
+    if (!serverTrip || !isSyncedWithServer) {
+      return;
+    }
+
+    if (!navigator.onLine) {
+      const next = enqueueOfflineGps(serverTrip.tripId, {
+        latitude: lat,
+        longitude: lng,
+        recordedAt: nowIso,
       });
+      setOfflineQueueCount(next.length);
+      setGpsSignalState("OFFLINE");
+      setWatchdogNotice(
+        `Mode Offline GPS: koordinat disimpan lokal (${next.length} titik menunggu sinyal).`,
+      );
+      return;
+    }
+
+    try {
+      const res = await postTripGpsSingle(serverTrip.tripId, {
+        latitude: lat,
+        longitude: lng,
+        recordedAt: nowIso,
+        zoneState: "ONLINE",
+      });
+      const dist = res.distanceFromPortKm;
+      if (dist !== null && dist >= 15) {
+        setGpsSignalState("OFFLINE");
+        const next = enqueueOfflineGps(serverTrip.tripId, {
+          latitude: lat,
+          longitude: lng,
+          recordedAt: nowIso,
+        });
+        setOfflineQueueCount(next.length);
+        setWatchdogNotice(
+          `Jarak ${dist} km dari dermaga (≥15 km): beacon terakhir terkirim & beralih ke Mode Offline GPS.`,
+        );
+      } else if (dist !== null && dist >= 12) {
+        setGpsSignalState("LEAVING_RANGE");
+        setWatchdogNotice(
+          `Auto-beacon terkirim (${dist} km dari dermaga, mendekati batas sinyal pesisir).`,
+        );
+      } else {
+        setGpsSignalState("ONLINE");
+        setWatchdogNotice("Koordinat GPS HP berhasil disimpan ke server.");
+      }
+      await refreshActiveTrip();
+    } catch {
+      const next = enqueueOfflineGps(serverTrip.tripId, {
+        latitude: lat,
+        longitude: lng,
+        recordedAt: nowIso,
+      });
+      setOfflineQueueCount(next.length);
+      setGpsSignalState("OFFLINE");
+      setWatchdogNotice(
+        `Sinyal lemah: koordinat disimpan ke antrean offline (${next.length} titik).`,
+      );
+    }
+  };
+
+  const handleSimulateOffshoreGps = async () => {
+    if (!trip && !serverTrip) return;
+
+    const baseLat =
+      serverTrip?.targetZoneLat ??
+      serverTrip?.lastKnownGps?.latitude ??
+      trip?.lastKnownGps.lat ??
+      -7.0512;
+    const baseLng =
+      serverTrip?.targetZoneLng ??
+      serverTrip?.lastKnownGps?.longitude ??
+      trip?.lastKnownGps.lng ??
+      106.468;
+
+    // Geser ~17.8 km ke selatan agar melewati ambang batas sinyal 15 km
+    const offshoreLat = Number((baseLat - 0.16).toFixed(6));
+    const offshoreLng = Number((baseLng + 0.02).toFixed(6));
+    const nowIso = new Date().toISOString();
+    const nowTime =
+      new Date(nowIso).toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }) + " WIB";
+
+    recordLastKnownGps({
+      lat: offshoreLat,
+      lng: offshoreLng,
+      recordedAt: nowTime,
+      source: "pesisir",
+    });
+
+    if (!serverTrip || !isSyncedWithServer) {
+      setGpsSignalState("OFFLINE");
+      setOfflineQueueCount((prev) => prev + 1);
+      setWatchdogNotice(
+        "Simulasi ≥15 km aktif: auto-beacon terakhir terkirim & beralih ke Mode Offline GPS (mode demo lokal).",
+      );
+      return;
+    }
+
+    setLocating(true);
+    try {
+      const res = await postTripGpsSingle(serverTrip.tripId, {
+        latitude: offshoreLat,
+        longitude: offshoreLng,
+        recordedAt: nowIso,
+        zoneState: "LEAVING_RANGE",
+      });
+
+      const next = enqueueOfflineGps(serverTrip.tripId, {
+        latitude: Number((offshoreLat - 0.005).toFixed(6)),
+        longitude: Number((offshoreLng + 0.004).toFixed(6)),
+        recordedAt: new Date(Date.now() + 1000).toISOString(),
+      });
+
+      setOfflineQueueCount(next.length);
+      setGpsSignalState("OFFLINE");
+      setWatchdogNotice(
+        res.distanceFromPortKm !== null
+          ? `Simulasi ${res.distanceFromPortKm} km dari dermaga: auto-beacon terkirim, Mode Offline GPS aktif (${next.length} titik antre sync).`
+          : `Simulasi ≥15 km: auto-beacon terkirim, Mode Offline GPS aktif (${next.length} titik antre sync).`,
+      );
+      await refreshActiveTrip();
+    } catch {
+      const next = enqueueOfflineGps(serverTrip.tripId, {
+        latitude: offshoreLat,
+        longitude: offshoreLng,
+        recordedAt: nowIso,
+      });
+      setOfflineQueueCount(next.length);
+      setGpsSignalState("OFFLINE");
+      setWatchdogNotice(
+        `Simulasi ≥15 km (sinyal terputus): titik disimpan ke antrean offline (${next.length} titik).`,
+      );
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const handleRecordGps = () => {
+    if (!trip && !serverTrip) return;
+
+    if (!("geolocation" in navigator)) {
+      void persistGpsPoint(-7.0512, 106.468, "pesisir");
       return;
     }
 
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        recordLastKnownGps({
-          lat: Number(pos.coords.latitude.toFixed(4)),
-          lng: Number(pos.coords.longitude.toFixed(4)),
-          recordedAt: nowTime,
-          source: "browser",
-        });
-        setLocating(false);
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        void persistGpsPoint(lat, lng, "browser").finally(() =>
+          setLocating(false),
+        );
       },
       () => {
-        recordLastKnownGps({
-          lat: -7.0512,
-          lng: 106.468,
-          recordedAt: nowTime,
-          source: "pesisir",
-        });
-        setLocating(false);
+        void persistGpsPoint(-7.0512, 106.468, "pesisir").finally(() =>
+          setLocating(false),
+        );
       },
       { timeout: 4000 },
     );
   };
 
+  const handleTriggerWatchdog = async () => {
+    if (serverTrip && isSyncedWithServer) {
+      setWatchdogBusy(true);
+      setWatchdogNotice(null);
+      try {
+        await postTriggerOverdueWatchdog(serverTrip.tripId, {
+          isSimulated: true,
+          overrideLat: serverTrip.lastKnownGps?.latitude ?? -7.0512,
+          overrideLng: serverTrip.lastKnownGps?.longitude ?? 106.468,
+        });
+        setWatchdogNotice(
+          "Simulasi Overdue Watchdog aktif: cuaca dicek ulang & alert Telegram dikirim.",
+        );
+        await refreshActiveTrip();
+      } catch (err) {
+        setWatchdogNotice(
+          err instanceof Error
+            ? err.message
+            : "Gagal memicu simulasi Overdue Watchdog.",
+        );
+      } finally {
+        setWatchdogBusy(false);
+      }
+      return;
+    }
+
+    triggerOverdueWatchdog();
+  };
+
+  const handleResolveAlert = async (
+    resolutionStatus: "VERIFIED_ARRIVED" | "ESCALATED_SAR",
+  ) => {
+    if (serverTrip?.overdueAlert && isSyncedWithServer) {
+      setWatchdogBusy(true);
+      setWatchdogNotice(null);
+      try {
+        await patchResolveWatchdogAlert(serverTrip.overdueAlert.alertId, {
+          resolutionStatus,
+          verificationNotes:
+            resolutionStatus === "VERIFIED_ARRIVED"
+              ? "Diverifikasi bersandar oleh Petugas Dermaga."
+              : "Ditandai perlu koordinasi / eskalasi tim SAR.",
+        });
+        if (resolutionStatus === "ESCALATED_SAR") {
+          setSarNoted(true);
+        } else {
+          setSarNoted(false);
+        }
+        setWatchdogNotice(
+          resolutionStatus === "VERIFIED_ARRIVED"
+            ? "Verifikasi berhasil: alarm ditutup & trip selesai."
+            : "Status alert diperbarui: siap eskalasi ke tim SAR.",
+        );
+        await refreshActiveTrip();
+      } catch (err) {
+        setWatchdogNotice(
+          err instanceof Error
+            ? err.message
+            : "Gagal memverifikasi peringatan watchdog.",
+        );
+      } finally {
+        setWatchdogBusy(false);
+      }
+      return;
+    }
+
+    if (resolutionStatus === "VERIFIED_ARRIVED") {
+      completeTripAndLearn(actualProfitInput, "Petugas Dermaga");
+    } else {
+      setSarNoted(true);
+    }
+  };
+
   const handleSliderChange = (val: number) => {
     setSliderVal(val);
-    if (val >= 95 && trip) {
-      completeTripAndLearn(
-        actualProfitInput,
-        isPetugas ? "Petugas Dermaga" : "Nakhoda",
-      );
-      setSliderVal(0);
-      setSarNoted(false);
+    if (val >= 95 && (serverTrip || trip) && !checkingIn) {
+      void executeCheckIn(false);
     }
   };
 
@@ -110,11 +450,28 @@ export function VoyageWorkspace() {
     }
   };
 
-  const isAlarm = trip?.status === "OVERDUE_ALARM";
-  const checkedCount = trip
-    ? trip.checklist.filter((c) => c.checked).length
-    : 0;
-  const totalChecklist = trip ? trip.checklist.length : 0;
+  const isAlarm = serverTrip
+    ? serverTrip.status === "OVERDUE" || Boolean(serverTrip.overdueAlert)
+    : trip?.status === "OVERDUE_ALARM";
+  const displayChecklist = serverTrip
+    ? serverTrip.checklist.map((c) => ({
+        id: String(c.itemId),
+        label: c.itemName,
+        category: c.category,
+        checked: c.isChecked,
+        onToggle: () => toggleItemById(c.itemId),
+      }))
+    : trip
+      ? trip.checklist.map((c) => ({
+          id: c.id,
+          label: c.label,
+          category: c.category,
+          checked: c.checked,
+          onToggle: () => toggleChecklistItem(c.id),
+        }))
+      : [];
+  const checkedCount = displayChecklist.filter((c) => c.checked).length;
+  const totalChecklist = displayChecklist.length;
 
   const traceSteps: TraceStepItem[] = trip
     ? [
@@ -261,8 +618,8 @@ export function VoyageWorkspace() {
 
                   <button
                     type="button"
-                    onClick={triggerOverdueWatchdog}
-                    disabled={isAlarm}
+                    onClick={() => void handleTriggerWatchdog()}
+                    disabled={isAlarm || watchdogBusy}
                     className={`inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-bold transition sm:w-auto ${
                       isAlarm
                         ? "bg-danger-50 text-danger-500"
@@ -272,7 +629,9 @@ export function VoyageWorkspace() {
                     <ShieldAlert className="size-4" aria-hidden />
                     {isAlarm
                       ? "Peringatan Telat Aktif"
-                      : "Coba Simulasi Telat Pulang"}
+                      : watchdogBusy
+                        ? "Memproses..."
+                        : "Demo Juri: Simulasi Kapal Terlambat Pulang"}
                   </button>
                 </div>
 
@@ -301,10 +660,11 @@ export function VoyageWorkspace() {
                         <div className="mt-3 flex flex-wrap gap-2">
                           <button
                             type="button"
+                            disabled={watchdogBusy}
                             onClick={() =>
-                              completeTripAndLearn(actualProfitInput, "Petugas Dermaga")
+                              void handleResolveAlert("VERIFIED_ARRIVED")
                             }
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-safe-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-safe-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-60"
                           >
                             <ShieldCheck className="size-4" aria-hidden />
                             Verifikasi Petugas: Kapal Sudah Bersandar
@@ -312,12 +672,17 @@ export function VoyageWorkspace() {
 
                           <button
                             type="button"
-                            onClick={() => setSarNoted(true)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3.5 py-2 text-xs font-bold text-danger-500 hover:bg-red-50"
+                            disabled={watchdogBusy}
+                            onClick={() =>
+                              void handleResolveAlert("ESCALATED_SAR")
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3.5 py-2 text-xs font-bold text-danger-500 hover:bg-red-50 disabled:opacity-60"
                           >
-                            {sarNoted
+                            {sarNoted ||
+                            serverTrip?.overdueAlert?.resolutionStatus ===
+                              "ESCALATED_SAR"
                               ? "✓ Titik Lokasi Siap Dikirim ke Tim SAR"
-                              : "Minta Bantuan / Hubungi Tim SAR"}
+                              : "Tandai Perlu Koordinasi / Eskalasi SAR"}
                           </button>
                         </div>
                       </div>
@@ -329,20 +694,41 @@ export function VoyageWorkspace() {
                 <div className="mt-4 flex flex-col justify-between gap-3 rounded-2xl border border-navy-100 bg-navy-50/50 p-4 sm:flex-row sm:items-center">
                   <div className="flex items-start gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#ff6d00] text-[#0e1636]">
-                      <MapPin className="size-5" aria-hidden />
+                      {gpsSignalState === "OFFLINE" ? (
+                        <CloudOff className="size-5" aria-hidden />
+                      ) : (
+                        <MapPin className="size-5" aria-hidden />
+                      )}
                     </span>
                     <div className="text-xs sm:text-sm">
                       <p className="font-extrabold text-slate-900">
-                        Lokasi Terakhir: {trip.lastKnownGps.lat.toFixed(4)},{" "}
-                        {trip.lastKnownGps.lng.toFixed(4)}
+                        Lokasi Terakhir:{" "}
+                        {(serverTrip?.lastKnownGps?.latitude ?? trip.lastKnownGps.lat).toFixed(4)},{" "}
+                        {(serverTrip?.lastKnownGps?.longitude ?? trip.lastKnownGps.lng).toFixed(4)}
                       </p>
                       <p className="text-xs text-slate-600">
-                        Terakhir tercatat {trip.lastKnownGps.recordedAt} (
-                        {trip.lastKnownGps.source === "browser"
-                          ? "GPS langsung dari HP"
-                          : "Sinyal pesisir sekitar 5–15 km"}
+                        Terakhir tercatat{" "}
+                        {serverTrip?.lastKnownGps
+                          ? new Date(serverTrip.lastKnownGps.recordedAt).toLocaleTimeString(
+                              "id-ID",
+                              { hour: "2-digit", minute: "2-digit" },
+                            ) + " WIB"
+                          : trip.lastKnownGps.recordedAt}{" "}
+                        (
+                        {gpsSignalState === "OFFLINE"
+                          ? `Mode Offline GPS · ${offlineQueueCount} antre sync`
+                          : gpsSignalState === "LEAVING_RANGE"
+                            ? "Mendekati batas sinyal 12–15 km"
+                            : trip.lastKnownGps.source === "browser"
+                              ? "GPS langsung dari HP"
+                              : "Sinyal pesisir sekitar 5–15 km"}
                         )
                       </p>
+                      {watchdogNotice && (
+                        <p className="mt-1 text-[11px] font-semibold text-navy-800">
+                          {watchdogNotice}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -354,10 +740,39 @@ export function VoyageWorkspace() {
                       className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-navy-200 bg-white px-2.5 py-2 text-xs font-bold text-navy-800 transition hover:bg-navy-50 sm:px-3"
                     >
                       <LocateFixed className="size-3.5 shrink-0" aria-hidden />
-                      <span className="truncate">{locating ? "Mencari..." : "Lokasi HP"}</span>
+                      <span className="truncate">{locating ? "Mencari..." : "Rekam GPS HP"}</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSimulateOffshoreGps()}
+                      disabled={locating}
+                      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-60 sm:px-3"
+                    >
+                      <CloudOff className="size-3.5 shrink-0" aria-hidden />
+                      <span className="truncate">Simulasi &gt; 15 km</span>
+                    </button>
+                    {offlineQueueCount > 0 && serverTrip && isSyncedWithServer && (
+                      <button
+                        type="button"
+                        onClick={() => void syncOfflineGpsQueue()}
+                        disabled={syncingGps}
+                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100 sm:px-3"
+                      >
+                        <RefreshCw
+                          className={`size-3.5 shrink-0 ${syncingGps ? "animate-spin" : ""}`}
+                          aria-hidden
+                        />
+                        <span className="truncate">
+                          Sync ({offlineQueueCount})
+                        </span>
+                      </button>
+                    )}
                     <a
-                      href={`https://maps.google.com/?q=${trip.lastKnownGps.lat.toFixed(4)},${trip.lastKnownGps.lng.toFixed(4)}`}
+                      href={`https://maps.google.com/?q=${(
+                        serverTrip?.lastKnownGps?.latitude ?? trip.lastKnownGps.lat
+                      ).toFixed(6)},${(
+                        serverTrip?.lastKnownGps?.longitude ?? trip.lastKnownGps.lng
+                      ).toFixed(6)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-navy-700 px-2.5 py-2 text-xs font-bold text-white transition hover:bg-navy-800 sm:px-3"
@@ -440,11 +855,12 @@ export function VoyageWorkspace() {
                         min={0}
                         max={100}
                         value={sliderVal}
+                        disabled={checkingIn}
                         onChange={(e) => handleSliderChange(Number(e.target.value))}
                         onMouseUp={handleSliderRelease}
                         onTouchEnd={handleSliderRelease}
                         aria-label="Geser slider Check-In selesai melaut"
-                        className="absolute inset-0 z-20 size-full cursor-grab opacity-0 active:cursor-grabbing"
+                        className="absolute inset-0 z-20 size-full cursor-grab opacity-0 active:cursor-grabbing disabled:cursor-wait"
                       />
                       <span
                         aria-hidden
@@ -457,16 +873,72 @@ export function VoyageWorkspace() {
                       </span>
                     </div>
 
+                    {softWarningPending && (
+                      <div
+                        role="alert"
+                        className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-warn-50 px-3.5 py-2.5 text-xs font-semibold text-amber-950"
+                      >
+                        <span>
+                          Profit aktual{" "}
+                          <strong>{formatRupiah(actualProfitInput)}</strong>{" "}
+                          jauh berbeda dari estimasi (
+                          {formatRupiah(estimatedBaseProfit)}). Yakin tetap
+                          simpan?
+                        </span>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSoftWarningPending(false)}
+                            className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-amber-900"
+                          >
+                            Batal
+                          </button>
+                          <button
+                            type="button"
+                            disabled={checkingIn}
+                            onClick={() => void executeCheckIn(true)}
+                            className="rounded-lg bg-safe-700 px-2.5 py-1 text-xs font-bold text-white"
+                          >
+                            {checkingIn ? "Menyimpan..." : "Ya, Simpan"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {checkinError && (
+                      <p
+                        role="alert"
+                        className="mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800"
+                      >
+                        {checkinError}
+                      </p>
+                    )}
+
+                    {lastCheckinResult && (
+                      <p
+                        role="status"
+                        className="mt-2 rounded-xl border border-emerald-200 bg-safe-50 px-3 py-2 text-xs font-bold text-safe-700"
+                      >
+                        Check-In tersimpan oleh{" "}
+                        {lastCheckinResult.checkedInByName} (
+                        {formatRupiah(lastCheckinResult.actualProfit)}).
+                        {lastCheckinResult.closedAlertsCount > 0
+                          ? ` ${lastCheckinResult.closedAlertsCount} peringatan Watchdog ditutup.`
+                          : ""}
+                      </p>
+                    )}
+
                     {isPetugas && (
                       <button
                         type="button"
-                        onClick={() =>
-                          completeTripAndLearn(actualProfitInput, "Petugas Dermaga")
-                        }
-                        className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-navy-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-navy-800 sm:text-sm"
+                        disabled={checkingIn}
+                        onClick={() => void executeCheckIn(true)}
+                        className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-navy-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-navy-800 disabled:opacity-60 sm:text-sm"
                       >
                         <ShieldCheck className="size-4" aria-hidden />
-                        Petugas Dermaga: Tandai Kapal Sudah Kembali (Bantu Nakhoda)
+                        {checkingIn
+                          ? "Memproses Check-In..."
+                          : "Petugas Dermaga: Tandai Kapal Sudah Kembali (Bantu Nakhoda)"}
                       </button>
                     )}
                   </div>
@@ -512,12 +984,28 @@ export function VoyageWorkspace() {
                   />
                 </div>
 
+                {syncError && (
+                  <div
+                    role="alert"
+                    className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800"
+                  >
+                    <span>{syncError}</span>
+                    <button
+                      type="button"
+                      onClick={clearSyncError}
+                      className="rounded-lg border border-rose-300 bg-white px-2 py-0.5 text-[11px] font-bold"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                )}
+
                 <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {trip.checklist.map((item) => (
+                  {displayChecklist.map((item) => (
                     <li key={item.id}>
                       <button
                         type="button"
-                        onClick={() => toggleChecklistItem(item.id)}
+                        onClick={item.onToggle}
                         aria-pressed={item.checked}
                         className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition ${
                           item.checked

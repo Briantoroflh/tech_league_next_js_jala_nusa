@@ -4,7 +4,9 @@ import type { ZodError } from "zod";
 import { AgentOrchestratorModuleError } from "@/server/modules/agent-orchestrator";
 import { MarineWeatherModuleError } from "@/server/modules/marine-weather";
 import { MarketSyncModuleError } from "@/server/modules/market-sync";
+import { SafetyWatchdogError } from "@/server/modules/safety-watchdog";
 import { TripPlannerModuleError } from "@/server/modules/trip-planner";
+import { TripModuleError } from "@/server/modules/trips";
 import { VesselModuleError } from "@/server/modules/vessels";
 
 export interface ApiErrorDetail {
@@ -108,6 +110,15 @@ export function handleApiError(error: unknown): Response {
     );
   }
 
+  if (error instanceof TripModuleError) {
+    return apiErrorResponse(
+      error.statusCode,
+      error.code,
+      error.message,
+      error.details,
+    );
+  }
+
   if (error instanceof AgentOrchestratorModuleError) {
     return apiErrorResponse(
       error.statusCode,
@@ -115,6 +126,10 @@ export function handleApiError(error: unknown): Response {
       error.message,
       error.details,
     );
+  }
+
+  if (error instanceof SafetyWatchdogError) {
+    return apiErrorResponse(error.statusCode, error.code, error.message);
   }
 
   console.error("Unhandled API error:", error);

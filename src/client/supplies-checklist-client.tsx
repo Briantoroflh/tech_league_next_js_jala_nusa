@@ -10,6 +10,7 @@ import {
   CircleAlert,
   ClipboardCheck,
   RotateCcw,
+  ShieldCheck,
   Utensils,
 } from "lucide-react";
 import { Card } from "@/client/components/card";
@@ -21,23 +22,99 @@ import { CHECKLIST_GROUPS } from "@/client/lib/checklist";
 const groupIcons = {
   supplies: Utensils,
   fishing: Anchor,
+  safety: ShieldCheck,
 } as const;
 
 type FilterMode = "all" | "pending" | "ready";
 
-const totalItems = CHECKLIST_GROUPS.reduce(
-  (total, group) => total + group.items.length,
-  0,
-);
+type DisplayGroup = {
+  category: "supplies" | "fishing" | "safety";
+  title: string;
+  items: Array<{
+    key: string;
+    label: string;
+    description: string;
+    isChecked: boolean;
+    onToggle: () => void;
+  }>;
+};
 
 export default function SuppliesChecklistClient() {
-  const { checkedItems, toggleItem, markAllReady, resetChecklist } = useChecklist();
+  const {
+    checkedItems,
+    toggleItem,
+    markAllReady,
+    resetChecklist,
+    activeTrip,
+    checklistItems,
+    isSyncedWithServer,
+    syncError,
+    clearSyncError,
+    toggleItemById,
+  } = useChecklist();
   const [filter, setFilter] = useState<FilterMode>("all");
 
-  const completedItems = checkedItems.filter(Boolean).length;
+  const displayGroups: DisplayGroup[] = isSyncedWithServer
+    ? (
+        [
+          {
+            category: "supplies",
+            title: "Bekal & BBM",
+            code: "BEKAL",
+            desc: "Perlengkapan logistik dan bahan bakar pelayaran.",
+          },
+          {
+            category: "fishing",
+            title: "Alat Tangkap",
+            code: "ALAT_TANGKAP",
+            desc: "Disesuaikan otomatis dengan target ikan pelayaran.",
+          },
+          {
+            category: "safety",
+            title: "Keselamatan",
+            code: "KESELAMATAN",
+            desc: "Perlengkapan wajib keselamatan di laut.",
+          },
+        ] as const
+      )
+        .map((group) => ({
+          category: group.category,
+          title: group.title,
+          items: checklistItems
+            .filter((item) => item.category === group.code)
+            .map((item) => ({
+              key: `db-${item.itemId}`,
+              label: item.itemName,
+              description: group.desc,
+              isChecked: item.isChecked,
+              onToggle: () => toggleItemById(item.itemId),
+            })),
+        }))
+        .filter((group) => group.items.length > 0)
+    : CHECKLIST_GROUPS.map((group) => ({
+        category: group.category,
+        title: group.title,
+        items: group.items.map((item) => ({
+          key: `local-${item.index}`,
+          label: item.label,
+          description: item.description,
+          isChecked: Boolean(checkedItems[item.index]),
+          onToggle: () => toggleItem(item.index),
+        })),
+      }));
+
+  const totalItems = displayGroups.reduce(
+    (total, group) => total + group.items.length,
+    0,
+  );
+  const completedItems = displayGroups.reduce(
+    (total, group) => total + group.items.filter((i) => i.isChecked).length,
+    0,
+  );
   const remainingItems = totalItems - completedItems;
-  const progress = Math.round((completedItems / totalItems) * 100);
-  const allReady = remainingItems === 0;
+  const progress =
+    totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
+  const allReady = totalItems > 0 && remainingItems === 0;
 
   return (
     <div className="min-h-screen min-w-0 flex-1 bg-page">
@@ -50,6 +127,38 @@ export default function SuppliesChecklistClient() {
       </Header>
 
       <main className="mx-auto w-full max-w-360 space-y-5 p-4 sm:p-6">
+        {syncError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800 sm:text-sm"
+          >
+            <span>{syncError}</span>
+            <button
+              type="button"
+              onClick={clearSyncError}
+              className="shrink-0 rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+
+        {isSyncedWithServer && activeTrip && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-safe-50/70 px-4 py-2.5 text-xs font-semibold text-safe-700">
+            <span>
+              Tersinkronisasi dengan pelayaran aktif{" "}
+              <strong className="font-extrabold">{activeTrip.tripCode}</strong> (
+              {activeTrip.vesselName} → {activeTrip.targetZoneCode})
+            </span>
+            <Link
+              href="/pelayaran"
+              className="font-extrabold underline underline-offset-2"
+            >
+              Buka Pelayaran Aktif →
+            </Link>
+          </div>
+        )}
+
         <section
           className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(290px,0.85fr)]"
           aria-label="Ringkasan checklist"
@@ -218,15 +327,12 @@ export default function SuppliesChecklistClient() {
           className="grid gap-4 xl:grid-cols-2"
           aria-label="Daftar perlengkapan"
         >
-          {CHECKLIST_GROUPS.map(({ category, title, items }) => {
+          {displayGroups.map(({ category, title, items }) => {
             const Icon = groupIcons[category];
-            const groupCompleted = items.filter(
-              ({ index }) => checkedItems[index],
-            ).length;
-            const visibleItems = items.filter(({ index }) => {
-              const checked = checkedItems[index];
-              if (filter === "pending") return !checked;
-              if (filter === "ready") return checked;
+            const groupCompleted = items.filter((item) => item.isChecked).length;
+            const visibleItems = items.filter((item) => {
+              if (filter === "pending") return !item.isChecked;
+              if (filter === "ready") return item.isChecked;
               return true;
             });
 
@@ -260,16 +366,16 @@ export default function SuppliesChecklistClient() {
                   </p>
                 ) : (
                   <ul className="divide-y divide-slate-100 p-2 sm:p-3">
-                    {visibleItems.map(({ index, label, description }) => {
-                      const isChecked = checkedItems[index];
+                    {visibleItems.map((item) => {
+                      const { key, label, description, isChecked, onToggle } = item;
 
                       return (
-                        <li key={label}>
+                        <li key={key}>
                           <button
                             type="button"
                             aria-pressed={isChecked}
                             aria-label={`${label}: ${isChecked ? "siap" : "belum siap"}`}
-                            onClick={() => toggleItem(index)}
+                            onClick={onToggle}
                             className={`flex min-h-18 w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ocean ${
                               isChecked
                                 ? "bg-safe-50/45 hover:bg-safe-50/75"

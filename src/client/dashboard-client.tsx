@@ -23,6 +23,10 @@ import {
   type ZonesWeatherPayload,
 } from "@/client/lib/weather-api";
 import {
+  fetchDashboardSummary,
+  type DashboardSummaryData,
+} from "@/client/lib/trips-api";
+import {
   analyzeTideHour,
   fetchPelabuhanratuTide,
   formatMeter,
@@ -53,6 +57,8 @@ export default function DashboardClient() {
   const [speechMessage, setSpeechMessage] = useState<string | null>(null);
   const [currentHour, setCurrentHour] = useState<number>(5);
   const [weatherData, setWeatherData] = useState<ZonesWeatherPayload | null>(null);
+  const [dashboardSummary, setDashboardSummary] =
+    useState<DashboardSummaryData | null>(null);
   const [tideDataset, setTideDataset] = useState<TideForecastDataset>(() => ({
     days: getFallbackTideDays(),
     source: "fallback",
@@ -67,6 +73,17 @@ export default function DashboardClient() {
     fetchPelabuhanratuTide().then((next) => {
       if (mounted) setTideDataset(next);
     });
+    fetchDashboardSummary()
+      .then((summary) => {
+        if (!mounted) return;
+        setDashboardSummary(summary);
+        if (!summary.activeTrip && summary.completedTrips > 0) {
+          setTripCheckedIn(true);
+        }
+      })
+      .catch(() => {
+        // Fallback aman jika belum login atau gagal memuat summary
+      });
     return () => {
       mounted = false;
       cancelAnimationFrame(raf);

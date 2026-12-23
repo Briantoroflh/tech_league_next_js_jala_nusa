@@ -2,6 +2,7 @@ export type {
   AgentOrchestratorModuleContract,
   ApproveTripRequestDto,
   ApproveTripResponseDto,
+  PendingPlanItemDto,
   PlanTripRequestDto,
   PlanTripResponseDto,
 } from "./contract";

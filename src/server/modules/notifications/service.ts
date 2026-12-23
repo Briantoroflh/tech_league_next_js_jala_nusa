@@ -11,6 +11,25 @@ export class NotificationService implements NotificationModuleContract {
   async sendDepartureNotification(
     input: SendDepartureNotificationInputDto,
   ): Promise<TelegramNotificationResultDto> {
+    return this.sendNotification(input, "DEPARTURE");
+  }
+
+  async sendArrivalNotification(
+    input: SendDepartureNotificationInputDto,
+  ): Promise<TelegramNotificationResultDto> {
+    return this.sendNotification(input, "ARRIVAL");
+  }
+
+  async sendOverdueAlertNotification(
+    input: SendDepartureNotificationInputDto,
+  ): Promise<TelegramNotificationResultDto> {
+    return this.sendNotification(input, "OVERDUE_ALERT");
+  }
+
+  private async sendNotification(
+    input: SendDepartureNotificationInputDto,
+    notificationType: "DEPARTURE" | "ARRIVAL" | "OVERDUE_ALERT",
+  ): Promise<TelegramNotificationResultDto> {
     const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
     const chatId = process.env.TELEGRAM_POSKO_CHAT_ID?.trim();
 
@@ -21,7 +40,7 @@ export class NotificationService implements NotificationModuleContract {
 
     if (!botToken || !chatId) {
       simulated = true;
-      externalMessageId = `sim-tg-${input.tripId}-${Date.now()}`;
+      externalMessageId = `sim-tg-${notificationType.toLowerCase()}-${input.tripId}-${Date.now()}`;
     } else {
       try {
         const res = await fetch(
@@ -63,7 +82,7 @@ export class NotificationService implements NotificationModuleContract {
 
     const row = await this.repository.logNotification({
       tripId: input.tripId,
-      notificationType: "DEPARTURE",
+      notificationType,
       externalMessageId,
       deliveryStatus,
     });

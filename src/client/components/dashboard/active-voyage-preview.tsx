@@ -27,17 +27,38 @@ export default function ActiveVoyagePreview({
   tripCheckedIn = false,
   embedded = false,
 }: ActiveVoyagePreviewProps) {
-  const { checkedItems, toggleItem, markAllReady } = useChecklist();
+  const { checkedItems, toggleItem, markAllReady, activeTrip, isSyncedWithServer } =
+    useChecklist();
   const [waCopied, setWaCopied] = useState(false);
 
   const allItems = CHECKLIST_GROUPS.flatMap((group) => [...group.items]);
-  const quickSupplies = PRIORITY_SUPPLY_INDICES.map((idx) =>
-    allItems.find((item) => item.index === idx),
-  ).filter((item): item is (typeof allItems)[number] => Boolean(item));
+  const quickSupplies = isSyncedWithServer && activeTrip
+    ? activeTrip.checklist.slice(0, 4).map((item, idx) => ({
+        index: idx,
+        label: item.itemName,
+      }))
+    : PRIORITY_SUPPLY_INDICES.map((idx) =>
+        allItems.find((item) => item.index === idx),
+      ).filter((item): item is (typeof allItems)[number] => Boolean(item));
 
   const readyCount = checkedItems.filter(Boolean).length;
   const totalCount = checkedItems.length;
-  const tripPct = tripCheckedIn ? 100 : 65;
+  const tripPct = tripCheckedIn
+    ? 100
+    : activeTrip
+      ? activeTrip.progressPct
+      : 65;
+  const displayVesselName = activeTrip?.vesselName ?? "KM Bahari 02";
+  const displayZoneCode = activeTrip?.targetZoneCode ?? "Zona B";
+  const displayGpsText = activeTrip?.lastKnownGps
+    ? `${activeTrip.lastKnownGps.latitude.toFixed(4)}, ${activeTrip.lastKnownGps.longitude.toFixed(4)}`
+    : "-7.0512, 106.4680";
+  const displayEtaText = activeTrip
+    ? `${new Intl.DateTimeFormat("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(activeTrip.estimatedReturnAt))} WIB`
+    : "12:30 WIB";
 
   const copyFamilyWa = async () => {
     const text = tripCheckedIn
@@ -94,7 +115,7 @@ export default function ActiveVoyagePreview({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="text-sm font-extrabold text-slate-900">
-                  KM Bahari 02
+                  {displayVesselName}
                 </strong>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -134,11 +155,11 @@ export default function ActiveVoyagePreview({
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5">
                 <Clock3 className="size-3.5 text-navy-500" aria-hidden="true" />
-                Tiba 12:30 WIB
+                Tiba {displayEtaText}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="size-3.5 text-safe-700" aria-hidden="true" />
-                GPS: -7.0512, 106.4680
+                GPS: {displayGpsText}
               </span>
             </div>
 
@@ -193,7 +214,9 @@ export default function ActiveVoyagePreview({
               <span className="grid size-7 place-items-center rounded-full bg-safe-700 text-white">
                 <Compass className="size-3" aria-hidden="true" />
               </span>
-              <span className="mt-1 text-[11px] font-bold text-safe-700">Zona B</span>
+              <span className="mt-1 text-[11px] font-bold text-safe-700">
+                {displayZoneCode}
+              </span>
             </div>
 
             <div className="relative z-10 flex flex-col items-center text-center">

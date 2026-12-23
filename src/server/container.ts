@@ -25,6 +25,10 @@ import {
   NotificationRepository,
   NotificationService,
 } from "@/server/modules/notifications";
+import {
+  SafetyWatchdogRepository,
+  SafetyWatchdogService,
+} from "@/server/modules/safety-watchdog";
 import { TripPlannerService } from "@/server/modules/trip-planner";
 import { TripRepository, TripService } from "@/server/modules/trips";
 import { VesselRepository, VesselService } from "@/server/modules/vessels";
@@ -58,7 +62,16 @@ const notificationRepository = new NotificationRepository(db);
 const notificationService = new NotificationService(notificationRepository);
 
 const tripRepository = new TripRepository(db);
-const tripService = new TripService(tripRepository);
+const tripService = new TripService(tripRepository, notificationService);
+
+const safetyWatchdogRepository = new SafetyWatchdogRepository(db);
+const safetyWatchdogService = new SafetyWatchdogService(
+  safetyWatchdogRepository,
+  tripService,
+  marineWeatherService,
+  notificationService,
+  agentTraceService,
+);
 
 const agentOrchestratorRepository = new AgentOrchestratorRepository(db);
 const agentOrchestratorService = new AgentOrchestratorService(
@@ -81,5 +94,6 @@ export const container = {
   agentTraceService,
   notificationService,
   tripService,
+  safetyWatchdogService,
   agentOrchestratorService,
 };

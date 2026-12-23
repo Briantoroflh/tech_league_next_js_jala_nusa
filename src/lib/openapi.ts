@@ -905,6 +905,121 @@ export const openApiDocument = {
         },
       },
     },
+    "/api/trips/plans": {
+      get: {
+        tags: ["Trips"],
+        summary: "Ambil daftar rencana melaut yang menunggu izin nelayan (WAITING_HITL)",
+        description:
+          "Mengembalikan daftar draft perencanaan hasil AI Agent Orchestrator yang berstatus WAITING_HITL dan masih dalam masa berlaku 7 hari sejak dibuat. Untuk role NELAYAN difilter berdasarkan pengguna saat ini; untuk PETUGAS_DERMAGA menampilkan seluruh draft aktif. Mendukung filter opsional query param vesselId.",
+        operationId: "listPendingTripPlans",
+        parameters: [
+          {
+            name: "vesselId",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1 },
+            description: "Filter draft berdasarkan ID kapal.",
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Daftar draft rencana melaut menunggu izin berhasil diambil.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          sessionId: { type: "string" },
+                          status: { type: "string", enum: ["WAITING_HITL"] },
+                          vesselId: { type: "integer" },
+                          vesselName: { type: "string" },
+                          homePortName: { type: "string" },
+                          fuelLiters: { type: "number" },
+                          iceKg: { type: "number" },
+                          departureTime: { type: "string" },
+                          durationHours: { type: "number" },
+                          returnEta: { type: "string" },
+                          plannedDepartureAt: { type: "string", format: "date-time" },
+                          estimatedReturnAt: { type: "string", format: "date-time" },
+                          simulateStorm: { type: "boolean" },
+                          maxRadiusKm: { type: "number" },
+                          recommendedZoneId: { type: "integer", nullable: true },
+                          zones: { type: "array", items: { type: "object" } },
+                          aiBrief: { type: "string" },
+                          telegramPreview: { type: "string" },
+                          modelUsed: { type: "string" },
+                          createdAt: { type: "string", format: "date-time" },
+                          expiresAt: { type: "string", format: "date-time" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Tidak terautentikasi.",
+          },
+        },
+      },
+    },
+    "/api/trips/plans/{sessionId}": {
+      delete: {
+        tags: ["Trips"],
+        summary: "Hapus draft rencana melaut berstatus WAITING_HITL",
+        description:
+          "Menghapus/membatalkan draft perencanaan hasil AI Agent Orchestrator dari daftar menunggu izin nelayan. Hanya berlaku untuk draft berstatus WAITING_HITL. Role NELAYAN hanya dapat menghapus draft miliknya sendiri; PETUGAS_DERMAGA dapat menghapus draft mana pun yang masih WAITING_HITL.",
+        operationId: "deletePendingTripPlan",
+        parameters: [
+          {
+            name: "sessionId",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+            description: "ID sesi draft perencanaan (WAITING_HITL).",
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Draft rencana berhasil dihapus dari daftar.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "object",
+                      properties: {
+                        sessionId: { type: "string" },
+                        deleted: { type: "boolean", example: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Tidak terautentikasi.",
+          },
+          "403": {
+            description: "Tidak memiliki izin untuk menghapus draft ini.",
+          },
+          "404": {
+            description: "Draft perencanaan tidak ditemukan.",
+          },
+          "409": {
+            description: "Hanya rencana berstatus WAITING_HITL yang dapat dihapus.",
+          },
+        },
+      },
+    },
     "/api/trips/plan": {
       post: {
         tags: ["Trips"],
@@ -949,6 +1064,67 @@ export const openApiDocument = {
       },
     },
     "/api/trips": {
+      get: {
+        tags: ["Trips"],
+        summary: "Daftar riwayat pelayaran dengan filter dan paginasi",
+        description:
+          "Mengambil daftar pelayaran milik pengguna (atau seluruh kapal untuk PETUGAS_DERMAGA) dengan dukungan filter rentang waktu, kapal, status, pencarian teks, dan paginasi.",
+        operationId: "listTrips",
+        parameters: [
+          {
+            name: "range",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["30", "90", "all"], default: "all" },
+          },
+          {
+            name: "vesselId",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1 },
+          },
+          {
+            name: "status",
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              enum: [
+                "DRAFT",
+                "APPROVED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "OVERDUE",
+                "CANCELLED",
+              ],
+            },
+          },
+          {
+            name: "q",
+            in: "query",
+            required: false,
+            schema: { type: "string", maxLength: 100 },
+            description: "Cari berdasarkan nama kapal, kode/nama zona, nakhoda, atau ID trip.",
+          },
+          {
+            name: "page",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1, default: 1 },
+          },
+          {
+            name: "pageSize",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1, maximum: 50, default: 5 },
+          },
+        ],
+        responses: {
+          "200": { description: "Daftar pelayaran dan metadata paginasi." },
+          "400": { description: "Parameter query tidak valid." },
+          "401": { description: "Belum login." },
+        },
+      },
       post: {
         tags: ["Trips"],
         summary:
@@ -994,6 +1170,362 @@ export const openApiDocument = {
           "404": { description: "Sesi perencanaan tidak ditemukan." },
           "409": { description: "Persetujuan untuk sesi ini sedang diproses." },
           "410": { description: "Draft perencanaan sudah kedaluwarsa." },
+        },
+      },
+    },
+    "/api/trips/active": {
+      get: {
+        tags: ["Trips"],
+        summary: "Ambil pelayaran aktif beserta checklist, GPS terakhir, alert, dan log Telegram",
+        description:
+          "Mengembalikan objek pelayaran dengan status APPROVED, IN_PROGRESS, atau OVERDUE (diprioritaskan OVERDUE) atau null bila tidak ada pelayaran aktif.",
+        operationId: "getActiveTrip",
+        parameters: [
+          {
+            name: "vesselId",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1 },
+            description: "Filter opsional berdasarkan ID kapal.",
+          },
+        ],
+        responses: {
+          "200": {
+            description:
+              "Objek trip aktif (atau null) termasuk checklist[], lastKnownGps, overdueAlert, telegramLogs[], dan progressPct.",
+          },
+          "400": { description: "Parameter vesselId tidak valid." },
+          "401": { description: "Belum login." },
+        },
+      },
+    },
+    "/api/trips/{id}": {
+      get: {
+        tags: ["Trips"],
+        summary: "Detail lengkap satu pelayaran",
+        description:
+          "Mengembalikan detail pelayaran termasuk rute GPS, durasi, konsumsi solar, profit aktual vs estimasi, checklist yang digunakan, riwayat alert Watchdog, dan log laporan Telegram.",
+        operationId: "getTripDetail",
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer", minimum: 1 },
+          },
+        ],
+        responses: {
+          "200": { description: "Detail pelayaran." },
+          "400": { description: "ID pelayaran tidak valid." },
+          "401": { description: "Belum login." },
+          "404": { description: "Pelayaran tidak ditemukan." },
+        },
+      },
+    },
+    "/api/trips/{id}/checklist": {
+      patch: {
+        tags: ["Trips"],
+        summary: "Perbarui status centang satu item atau tandai semua siap",
+        description:
+          "Mendukung pembaruan item tunggal ({ itemId, isChecked }) atau pembaruan massal ({ markAllReady: true | false }).",
+        operationId: "updateTripChecklist",
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer", minimum: 1 },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                oneOf: [
+                  {
+                    type: "object",
+                    required: ["itemId", "isChecked"],
+                    properties: {
+                      itemId: { type: "integer", example: 1 },
+                      isChecked: { type: "boolean", example: true },
+                    },
+                  },
+                  {
+                    type: "object",
+                    required: ["markAllReady"],
+                    properties: {
+                      markAllReady: { type: "boolean", example: true },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Checklist berhasil diperbarui." },
+          "400": { description: "ID atau body request tidak valid." },
+          "401": { description: "Belum login." },
+          "403": { description: "Tidak memiliki akses ke kapal ini." },
+          "404": { description: "Pelayaran atau item checklist tidak ditemukan." },
+        },
+      },
+    },
+    "/api/trips/{id}/checkin": {
+      post: {
+        tags: ["Trips"],
+        summary: "Check-In selesai melaut (+ input profit aktual)",
+        description:
+          "Menutup pelayaran menjadi COMPLETED, menutup watchdog_alerts aktif ke VERIFIED_ARRIVED, mencatat trip_checkins (mendukung override oleh PETUGAS_DERMAGA), memicu job kalibrasi Modul 02, dan mengirim kabar pulang ke Telegram Posko (Modul 08).",
+        operationId: "checkinTrip",
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer", minimum: 1 },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["actualProfit"],
+                properties: {
+                  actualProfit: { type: "number", minimum: 0, example: 740000 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Check-In selesai, trip ditutup ke COMPLETED." },
+          "400": { description: "ID atau actualProfit tidak valid." },
+          "401": { description: "Belum login." },
+          "403": { description: "Tidak memiliki akses ke kapal ini." },
+          "404": { description: "Pelayaran tidak ditemukan." },
+          "409": { description: "Pelayaran sudah COMPLETED atau status tidak valid." },
+        },
+      },
+    },
+    "/api/trips/{id}/gps": {
+      post: {
+        tags: ["Safety Watchdog"],
+        summary: "Rekam Last Known GPS (single atau batch sinkronisasi offline)",
+        description:
+          "Menyimpan koordinat GPS terakhir kapal saat sinyal pesisir masih tersedia (single point) atau menyinkronkan antrean titik GPS offline dari browser (batch `points[]` dengan `recordedAt` asli). Mendukung deteksi `zoneState`: `ONLINE`, `LEAVING_RANGE` (12–15 km), dan `OFFLINE_SYNC`.",
+        operationId: "recordTripGps",
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer", minimum: 1 },
+            description: "ID pelayaran aktif.",
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                oneOf: [
+                  {
+                    type: "object",
+                    required: ["latitude", "longitude"],
+                    properties: {
+                      latitude: { type: "number", minimum: -90, maximum: 90 },
+                      longitude: { type: "number", minimum: -180, maximum: 180 },
+                      recordedAt: { type: "string", format: "date-time" },
+                      zoneState: {
+                        type: "string",
+                        enum: ["ONLINE", "LEAVING_RANGE", "OFFLINE_SYNC"],
+                      },
+                    },
+                  },
+                  {
+                    type: "object",
+                    required: ["points"],
+                    properties: {
+                      zoneState: {
+                        type: "string",
+                        enum: ["ONLINE", "LEAVING_RANGE", "OFFLINE_SYNC"],
+                      },
+                      points: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 100,
+                        items: {
+                          type: "object",
+                          required: ["latitude", "longitude"],
+                          properties: {
+                            latitude: {
+                              type: "number",
+                              minimum: -90,
+                              maximum: 90,
+                            },
+                            longitude: {
+                              type: "number",
+                              minimum: -180,
+                              maximum: 180,
+                            },
+                            recordedAt: { type: "string", format: "date-time" },
+                          },
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+              example: {
+                latitude: -7.0512,
+                longitude: 106.468,
+                zoneState: "ONLINE",
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description:
+              "Koordinat GPS tersimpan ke trip_gps_logs beserta jarak dari dermaga dan link Google Maps.",
+          },
+          "400": { description: "ID trip atau koordinat GPS tidak valid." },
+          "401": { description: "Belum login." },
+          "403": { description: "Tidak memiliki akses ke pelayaran ini." },
+          "404": { description: "Pelayaran tidak ditemukan." },
+          "409": { description: "Pelayaran sudah tidak aktif." },
+        },
+      },
+    },
+    "/api/trips/{id}/watchdog/trigger": {
+      post: {
+        tags: ["Safety Watchdog"],
+        summary: "Picu pengecekan darurat Overdue Watchdog",
+        description:
+          "Menyimpan koordinat override (opsional saat `isSimulated: true`), mengecek ulang cuaca laut terbaru, mengubah status trip menjadi `OVERDUE`, membuat record `watchdog_alerts` (`OPEN`), mengirim notifikasi Telegram Posko beserta link Google Maps, dan mencatat event `ALARM_ACTIVE` ke Agent Trace. Dilengkapi deduplikasi/cooldown 30 menit untuk pemicu non-simulasi.",
+        operationId: "triggerOverdueWatchdog",
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer", minimum: 1 },
+            description: "ID pelayaran aktif.",
+          },
+        ],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  isSimulated: { type: "boolean", default: false },
+                  overrideLat: { type: "number", minimum: -90, maximum: 90 },
+                  overrideLng: { type: "number", minimum: -180, maximum: 180 },
+                  sessionId: { type: "string" },
+                },
+              },
+              example: {
+                isSimulated: true,
+                overrideLat: -7.0512,
+                overrideLng: 106.468,
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description:
+              "Peringatan watchdog dibuat, status trip OVERDUE, notifikasi Telegram dikirim.",
+          },
+          "400": { description: "ID trip atau body tidak valid." },
+          "401": { description: "Belum login." },
+          "404": { description: "Pelayaran tidak ditemukan." },
+          "409": { description: "Pelayaran sudah tidak aktif." },
+          "422": { description: "Data snapshot cuaca zona belum tersedia." },
+        },
+      },
+    },
+    "/api/watchdog/alerts/{id}/resolve": {
+      patch: {
+        tags: ["Safety Watchdog"],
+        summary: "Verifikasi HITL Petugas Dermaga atas peringatan watchdog",
+        description:
+          "Khusus role `PETUGAS_DERMAGA`. Menandai peringatan sebagai `VERIFIED_ARRIVED` (menutup alarm dan trip ke `COMPLETED`) atau `ESCALATED_SAR` (menandai siap koordinasi/eskalasi ke tim SAR).",
+        operationId: "resolveWatchdogAlert",
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer", minimum: 1 },
+            description: "ID peringatan watchdog.",
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["resolutionStatus"],
+                properties: {
+                  resolutionStatus: {
+                    type: "string",
+                    enum: ["VERIFIED_ARRIVED", "ESCALATED_SAR"],
+                  },
+                  verificationNotes: { type: "string", maxLength: 500 },
+                },
+              },
+              example: {
+                resolutionStatus: "VERIFIED_ARRIVED",
+                verificationNotes:
+                  "Kapal sudah sandar, baterai HP nakhoda habis.",
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description:
+              "Peringatan berhasil diverifikasi beserta catatan `verifiedBy` dan `verifiedAt`.",
+          },
+          "400": { description: "ID alert atau body tidak valid." },
+          "401": { description: "Belum login." },
+          "403": { description: "Hanya PETUGAS_DERMAGA yang diizinkan." },
+          "404": { description: "Peringatan watchdog tidak ditemukan." },
+        },
+      },
+    },
+    "/api/watchdog/scan": {
+      post: {
+        tags: ["Safety Watchdog"],
+        summary: "Jalankan pemindaian berkala kapal terlambat pulang (Cron/Scheduler)",
+        description:
+          "Memindai seluruh trip aktif yang melewati toleransi 90 menit dari ETA dan memicu Overdue Watchdog otomatis. Dapat diakses dengan Bearer `WATCHDOG_CRON_SECRET` atau oleh `PETUGAS_DERMAGA`.",
+        operationId: "scanOverdueTrips",
+        responses: {
+          "200": { description: "Hasil pemindaian watchdog berhasil dikembalikan." },
+          "401": { description: "Belum login / token cron tidak valid." },
+          "403": { description: "Tidak memiliki hak akses scheduler/petugas." },
+        },
+      },
+    },
+    "/api/dashboard/summary": {
+      get: {
+        tags: ["Dashboard"],
+        summary: "Ringkasan statistik Dashboard dan preview trip aktif",
+        description:
+          "Mengembalikan total trip, tingkat keberhasilan, estimasi & profit aktual bulan ini, okupansi kapal, serta ringkasan trip aktif dengan cache singkat 60 detik per user/role.",
+        operationId: "getDashboardSummary",
+        responses: {
+          "200": { description: "Ringkasan dashboard berhasil dimuat." },
+          "401": { description: "Belum login." },
         },
       },
     },

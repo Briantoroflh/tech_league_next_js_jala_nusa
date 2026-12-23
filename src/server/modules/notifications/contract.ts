@@ -14,4 +14,10 @@ export interface NotificationModuleContract {
   sendDepartureNotification(
     input: SendDepartureNotificationInputDto,
   ): Promise<TelegramNotificationResultDto>;
+  sendArrivalNotification(
+    input: SendDepartureNotificationInputDto,
+  ): Promise<TelegramNotificationResultDto>;
+  sendOverdueAlertNotification(
+    input: SendDepartureNotificationInputDto,
+  ): Promise<TelegramNotificationResultDto>;
 }

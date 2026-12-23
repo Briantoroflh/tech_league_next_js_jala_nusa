@@ -17,13 +17,14 @@ import type {
   AgentOrchestratorModuleContract,
   ApproveTripRequestDto,
   ApproveTripResponseDto,
+  PendingPlanItemDto,
   PlanTripRequestDto,
   PlanTripResponseDto,
 } from "./contract";
 import type { TripPlanDraftModel } from "./model/trip-plan-draft-model";
 import type { AgentOrchestratorRepository } from "./repository";
 
-const DRAFT_TTL_MS = 30 * 60 * 1000;
+const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_OPENROUTER_MODEL =
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free";
 
@@ -582,7 +583,11 @@ export class AgentOrchestratorService
       }
     }
 
-    if (new Date(draft.expiresAt).getTime() < Date.now()) {
+    const createdAtMs = new Date(draft.createdAt).getTime();
+    const isExpired = Number.isFinite(createdAtMs)
+      ? Date.now() - createdAtMs > DRAFT_TTL_MS
+      : new Date(draft.expiresAt).getTime() < Date.now();
+    if (isExpired) {
       throw new AgentOrchestratorModuleError(
         410,
         "PLAN_SESSION_EXPIRED",
@@ -736,5 +741,118 @@ export class AgentOrchestratorService
       await this.repository.releaseApprovalLock(job.jobId);
       throw error;
     }
+  }
+
+  async listPendingPlans(
+    userEmail: string,
+    vesselId?: number,
+  ): Promise<PendingPlanItemDto[]> {
+    const user = await this.repository.findUserWithRoleByEmail(userEmail);
+    if (!user) {
+      throw new AgentOrchestratorModuleError(
+        404,
+        "USER_NOT_FOUND",
+        "Profil pengguna tidak ditemukan.",
+      );
+    }
+
+    const isPetugas = user.roleCode === "PETUGAS_DERMAGA";
+    const rows = await this.repository.findPendingPlanningJobs({
+      triggeredByUserId: isPetugas ? undefined : user.userId,
+      vesselId,
+      limit: 30,
+    });
+
+    const nowMs = Date.now();
+    const items: PendingPlanItemDto[] = [];
+
+    for (const row of rows) {
+      const draft = row.result;
+      if (!draft || draft.status !== "WAITING_HITL") continue;
+
+      const createdAtMs = new Date(draft.createdAt).getTime();
+      if (Number.isFinite(createdAtMs) && nowMs - createdAtMs > DRAFT_TTL_MS) {
+        continue;
+      }
+
+      items.push({
+        sessionId: draft.sessionId,
+        status: "WAITING_HITL",
+        vesselId: draft.vesselId,
+        vesselName: draft.vesselName,
+        homePortName: draft.homePortName,
+        fuelLiters: draft.fuelLiters,
+        iceKg: draft.iceKg,
+        departureTime: draft.departureTime,
+        durationHours: draft.durationHours,
+        returnEta: draft.returnEta,
+        plannedDepartureAt: draft.plannedDepartureAt,
+        estimatedReturnAt: draft.estimatedReturnAt,
+        simulateStorm: draft.simulateStorm,
+        maxRadiusKm: draft.maxRadiusKm,
+        recommendedZoneId: draft.recommendedZoneId,
+        zones: draft.zones,
+        aiBrief: draft.aiBrief,
+        telegramPreview: draft.telegramPreview,
+        modelUsed: draft.modelUsed,
+        createdAt: draft.createdAt,
+        expiresAt: draft.expiresAt,
+      });
+    }
+
+    return items;
+  }
+
+  async deletePendingPlan(
+    userEmail: string,
+    sessionId: string,
+  ): Promise<{ sessionId: string; deleted: true }> {
+    const user = await this.repository.findUserWithRoleByEmail(userEmail);
+    if (!user) {
+      throw new AgentOrchestratorModuleError(
+        404,
+        "USER_NOT_FOUND",
+        "Profil pengguna tidak ditemukan.",
+      );
+    }
+
+    const job = await this.repository.findPlanningJobBySessionId(sessionId);
+    if (!job) {
+      throw new AgentOrchestratorModuleError(
+        404,
+        "PLAN_SESSION_NOT_FOUND",
+        "Draft perencanaan tidak ditemukan.",
+      );
+    }
+
+    if (job.status !== "WAITING_HITL") {
+      throw new AgentOrchestratorModuleError(
+        409,
+        "PLAN_NOT_DELETABLE",
+        "Hanya rencana berstatus menunggu izin nelayan yang dapat dihapus.",
+      );
+    }
+
+    const isPetugas = user.roleCode === "PETUGAS_DERMAGA";
+    const isOwner =
+      job.triggeredBy === user.userId || job.result?.userId === user.userId;
+    if (!isPetugas && !isOwner) {
+      throw new AgentOrchestratorModuleError(
+        403,
+        "FORBIDDEN",
+        "Anda tidak memiliki izin untuk menghapus rencana ini.",
+      );
+    }
+
+    const cancelled = await this.repository.cancelPendingPlanningJob(job.jobId);
+    if (!cancelled) {
+      throw new AgentOrchestratorModuleError(
+        409,
+        "PLAN_NOT_DELETABLE",
+        "Rencana sudah berubah status dan tidak dapat dihapus.",
+      );
+    }
+
+    return { sessionId, deleted: true };
   }
 }

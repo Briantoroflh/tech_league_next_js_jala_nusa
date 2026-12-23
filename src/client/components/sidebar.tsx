@@ -74,16 +74,27 @@ function Waves() {
   );
 }
 
+const HIDDEN_FOR_NELAYAN = new Set(["/pelayaran", "/supplies-checklist"]);
+
+function getVisibleNav(activeRole: "nakhoda" | "petugas") {
+  if (activeRole === "petugas") return WORKSPACE_NAV;
+  return WORKSPACE_NAV.filter((item) => !HIDDEN_FOR_NELAYAN.has(item.href));
+}
+
 export function MobileBottomNav() {
   const pathname = usePathname();
+  const state = useJalaNusaState();
+  const navItems = getVisibleNav(state.activeRole);
+  const gridColsClass =
+    navItems.length <= 4 ? "grid-cols-4" : "grid-cols-6";
 
   return (
     <nav
       aria-label="Bottom menu navigasi mobile"
       className="fixed inset-x-0 bottom-0 z-40 w-full border-t border-slate-200/90 bg-white/95 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(14,22,54,0.08)] backdrop-blur-xl lg:hidden"
     >
-      <ul className="mx-auto grid max-w-2xl grid-cols-6 gap-0.5">
-        {WORKSPACE_NAV.map(({ href, shortLabel, Icon }) => {
+      <ul className={`mx-auto grid max-w-2xl gap-0.5 ${gridColsClass}`}>
+        {navItems.map(({ href, shortLabel, Icon }) => {
           const active =
             href === "/dashboard"
               ? pathname === "/dashboard"
@@ -124,6 +135,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const state = useJalaNusaState();
   const roleShort = state.activeRole === "petugas" ? "Petugas Dermaga" : "Nakhoda";
+  const navItems = getVisibleNav(state.activeRole);
 
   return (
     <aside
@@ -160,7 +172,7 @@ export default function Sidebar() {
       {/* menu */}
       <nav className="mt-3.5 shrink-0 px-3 xl:mt-5" aria-label="Menu utama">
         <ul className="space-y-1">
-          {WORKSPACE_NAV.map(({ href, label, Icon }) => {
+          {navItems.map(({ href, label, Icon }) => {
             const active =
               href === "/dashboard"
                 ? pathname === "/dashboard"

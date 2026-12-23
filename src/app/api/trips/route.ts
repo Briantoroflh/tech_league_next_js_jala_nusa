@@ -7,6 +7,39 @@ import {
   zodErrorResponse,
 } from "@/server/http/api-response";
 import { approveTripSchema } from "@/server/modules/agent-orchestrator";
+import { listTripsQuerySchema } from "@/server/modules/trips";
+
+export async function GET(request: Request) {
+  try {
+    const session = await getSession();
+    if (!session?.user?.email) {
+      return unauthorizedResponse();
+    }
+
+    const url = new URL(request.url);
+    const parsedQuery = listTripsQuerySchema.safeParse({
+      range: url.searchParams.get("range") ?? undefined,
+      vesselId: url.searchParams.get("vesselId") ?? undefined,
+      status: url.searchParams.get("status") ?? undefined,
+      q: url.searchParams.get("q") ?? undefined,
+      page: url.searchParams.get("page") ?? undefined,
+      pageSize: url.searchParams.get("pageSize") ?? undefined,
+    });
+
+    if (!parsedQuery.success) {
+      return zodErrorResponse(parsedQuery.error);
+    }
+
+    const data = await container.tripService.listTrips(
+      session.user.email,
+      parsedQuery.data,
+    );
+
+    return Response.json({ data });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
 
 export async function POST(request: Request) {
   try {

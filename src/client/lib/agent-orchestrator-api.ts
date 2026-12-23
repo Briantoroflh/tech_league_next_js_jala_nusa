@@ -57,6 +57,78 @@ export interface ApproveTripPayload {
   traces: AgentTracePayloadItem[];
 }
 
+export interface PendingPlanItem {
+  sessionId: string;
+  status: "WAITING_HITL";
+  vesselId: number;
+  vesselName: string;
+  homePortName: string;
+  fuelLiters: number;
+  iceKg: number;
+  departureTime: string;
+  durationHours: number;
+  returnEta: string;
+  plannedDepartureAt: string;
+  estimatedReturnAt: string;
+  simulateStorm: boolean;
+  maxRadiusKm: number;
+  recommendedZoneId: number | null;
+  zones: TripZoneEvaluationItem[];
+  aiBrief: string;
+  telegramPreview: string;
+  modelUsed: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export async function fetchPendingPlans(
+  vesselId?: number,
+): Promise<PendingPlanItem[]> {
+  const query = vesselId ? `?vesselId=${vesselId}` : "";
+  const response = await fetch(`/api/trips/plans${query}`, {
+    cache: "no-store",
+  });
+
+  const json = (await response.json().catch(() => null)) as {
+    data?: PendingPlanItem[];
+    error?: { message?: string };
+  } | null;
+
+  if (!response.ok || !Array.isArray(json?.data)) {
+    throw new Error(
+      json?.error?.message ??
+        `Gagal memuat daftar rencana menunggu izin (HTTP ${response.status}).`,
+    );
+  }
+
+  return json.data;
+}
+
+export async function deletePendingPlan(
+  sessionId: string,
+): Promise<{ sessionId: string; deleted: boolean }> {
+  const response = await fetch(
+    `/api/trips/plans/${encodeURIComponent(sessionId)}`,
+    {
+      method: "DELETE",
+    },
+  );
+
+  const json = (await response.json().catch(() => null)) as {
+    data?: { sessionId: string; deleted: boolean };
+    error?: { message?: string };
+  } | null;
+
+  if (!response.ok || !json?.data) {
+    throw new Error(
+      json?.error?.message ??
+        `Gagal menghapus draft rencana (HTTP ${response.status}).`,
+    );
+  }
+
+  return json.data;
+}
+
 export async function requestTripPlan(input: {
   vesselId: number;
   fuelLiters: number;

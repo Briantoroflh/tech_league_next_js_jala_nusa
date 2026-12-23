@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Bot,
   Calculator,
@@ -52,10 +53,21 @@ import {
 } from "@/client/lib/market-api";
 import {
   approveTripPlan,
+  deletePendingPlan,
+  fetchPendingPlans,
   requestTripPlan,
   type ApproveTripPayload,
+  type PendingPlanItem,
   type PlanTripPayload,
 } from "@/client/lib/agent-orchestrator-api";
+import {
+  fetchTripsList,
+  type TripListItem,
+} from "@/client/lib/trips-api";
+import {
+  PlannerActiveTripDetailView,
+  PlannerCardListView,
+} from "@/client/planner-overview-views";
 import {
   applyDatabaseZoneToDemoZone,
   computePortRelativeZoneLatLng,
@@ -147,6 +159,93 @@ export function PlannerWorkspace() {
     label: `${vessel.vesselName} — ${vessel.homePort.portName}`,
   }));
   const isPetugas = activeRole === "PETUGAS_DERMAGA";
+
+  // View State Halaman /perencana:
+  // "list" (awal: card list berjalan & menunggu izin), "active-detail", atau "planner"
+  const [viewMode, setViewMode] = useState<
+    "list" | "active-detail" | "planner"
+  >("list");
+  const [activeTripsList, setActiveTripsList] = useState<TripListItem[]>([]);
+  const [pendingPlansList, setPendingPlansList] = useState<PendingPlanItem[]>(
+    [],
+  );
+  const [isLoadingOverview, setIsLoadingOverview] = useState(true);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(
+    null,
+  );
+  const [selectedActiveTrip, setSelectedActiveTrip] =
+    useState<TripListItem | null>(null);
+
+  const fetchOverviewData = async () => {
+    const [overdueRes, inProgressRes, approvedRes, pendingRes] =
+      await Promise.all([
+        fetchTripsList({ status: "OVERDUE", pageSize: 20 }),
+        fetchTripsList({ status: "IN_PROGRESS", pageSize: 20 }),
+        fetchTripsList({ status: "APPROVED", pageSize: 20 }),
+        fetchPendingPlans(),
+      ]);
+
+    const mergedMap = new Map<number, TripListItem>();
+    for (const item of [
+      ...overdueRes.items,
+      ...inProgressRes.items,
+      ...approvedRes.items,
+    ]) {
+      if (!mergedMap.has(item.tripId)) {
+        mergedMap.set(item.tripId, item);
+      }
+    }
+    return {
+      activeTrips: Array.from(mergedMap.values()),
+      pendingPlans: pendingRes,
+    };
+  };
+
+  const loadOverviewList = async () => {
+    setIsLoadingOverview(true);
+    setOverviewError(null);
+    try {
+      const { activeTrips, pendingPlans } = await fetchOverviewData();
+      setActiveTripsList(activeTrips);
+      setPendingPlansList(pendingPlans);
+    } catch (err) {
+      setOverviewError(
+        err instanceof Error
+          ? err.message
+          : "Gagal memuat daftar perencanaan melaut.",
+      );
+    } finally {
+      setIsLoadingOverview(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetchOverviewData()
+      .then(({ activeTrips, pendingPlans }) => {
+        if (!active) return;
+        setActiveTripsList(activeTrips);
+        setPendingPlansList(pendingPlans);
+        setOverviewError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setOverviewError(
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat daftar perencanaan melaut.",
+        );
+      })
+      .finally(() => {
+        if (!active) return;
+        setIsLoadingOverview(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeRole]);
 
   // Langkah 1: Input Modal
   const [fuelLiters, setFuelLiters] = useState(40);
@@ -724,8 +823,160 @@ export function PlannerWorkspace() {
     },
   ];
 
+  const handleOpenCreateNew = () => {
+    setShowTelegramPreview(false);
+    setActionError(null);
+    setPlanResult(null);
+    setApprovedResult(null);
+    setAgentPhase(0);
+    setViewMode("planner");
+  };
+
+  const handleOpenActiveTrip = (trip: TripListItem) => {
+    setSelectedActiveTrip(trip);
+    setViewMode("active-detail");
+  };
+
+  const handleOpenPendingPlan = (plan: PendingPlanItem) => {
+    setShowTelegramPreview(false);
+    setActionError(null);
+    setApprovedResult(null);
+    setFuelLiters(plan.fuelLiters);
+    setIceKg(plan.iceKg);
+    setDeparture(plan.departureTime);
+    setDurationHours(plan.durationHours);
+    setStormMode(plan.simulateStorm);
+    setIsCustomTime(true);
+
+    if (vessels.some((v) => v.vesselId === plan.vesselId)) {
+      selectActiveVessel(plan.vesselId);
+    }
+
+    const hydratedPlan: PlanTripPayload = {
+      sessionId: plan.sessionId,
+      status: "WAITING_HITL",
+      vesselId: plan.vesselId,
+      vesselName: plan.vesselName,
+      homePortName: plan.homePortName,
+      recommendedZoneId: plan.recommendedZoneId,
+      departureTime: plan.departureTime,
+      durationHours: plan.durationHours,
+      returnEta: plan.returnEta,
+      maxRadiusKm: plan.maxRadiusKm,
+      simulateStorm: plan.simulateStorm,
+      zones: plan.zones,
+      aiBrief: plan.aiBrief,
+      telegramPreview: plan.telegramPreview,
+      modelUsed: plan.modelUsed,
+      adkExecuted: true,
+      traces: [],
+    };
+    setPlanResult(hydratedPlan);
+
+    const recZone =
+      plan.zones.find((z) => z.zoneId === plan.recommendedZoneId) ??
+      plan.zones.find((z) => z.reachable && !z.blockedByDanger) ??
+      plan.zones[0];
+    if (recZone) {
+      const match = recZone.zoneCode.toUpperCase().trim().match(/([ABC])$/);
+      if (match?.[1] === "A" || match?.[1] === "B" || match?.[1] === "C") {
+        setSelectedZoneId(match[1]);
+      }
+    }
+
+    setTripCalcData({
+      vesselId: plan.vesselId,
+      vesselName: plan.vesselName,
+      homePortName: plan.homePortName,
+      homePortLat: activePort.latLng[0],
+      homePortLng: activePort.latLng[1],
+      fuelLiters: plan.fuelLiters,
+      iceKg: plan.iceKg,
+      fuelPricePerLiter: 10000,
+      icePricePerKg: 1400,
+      departureTime: plan.departureTime,
+      durationHours: plan.durationHours,
+      returnEta: plan.returnEta,
+      maxRadiusKm: plan.maxRadiusKm,
+      simulateStorm: plan.simulateStorm,
+      recommendedZoneId: plan.recommendedZoneId,
+      zones: plan.zones,
+      cached: false,
+      calculatedAt: plan.createdAt,
+    });
+
+    setAgentPhase(4);
+    setViewMode("planner");
+  };
+
+  const handleBackToList = () => {
+    setSelectedActiveTrip(null);
+    setViewMode("list");
+    void loadOverviewList();
+  };
+
+  const handleDeletePendingPlan = async (sessionId: string) => {
+    setDeletingSessionId(sessionId);
+    setOverviewError(null);
+    try {
+      await deletePendingPlan(sessionId);
+      setPendingPlansList((prev) =>
+        prev.filter((item) => item.sessionId !== sessionId),
+      );
+    } catch (err) {
+      setOverviewError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menghapus draft rencana menunggu izin.",
+      );
+    } finally {
+      setDeletingSessionId(null);
+    }
+  };
+
+  if (viewMode === "list") {
+    return (
+      <PlannerCardListView
+        activeTrips={activeTripsList}
+        pendingPlans={pendingPlansList}
+        isLoading={isLoadingOverview}
+        error={overviewError}
+        deletingSessionId={deletingSessionId}
+        onRefresh={() => void loadOverviewList()}
+        onCreateNew={handleOpenCreateNew}
+        onOpenActiveTrip={handleOpenActiveTrip}
+        onOpenPendingPlan={handleOpenPendingPlan}
+        onDeletePendingPlan={(sessionId) =>
+          void handleDeletePendingPlan(sessionId)
+        }
+      />
+    );
+  }
+
+  if (viewMode === "active-detail" && selectedActiveTrip) {
+    return (
+      <PlannerActiveTripDetailView
+        tripSummary={selectedActiveTrip}
+        isPetugas={isPetugas}
+        onBack={handleBackToList}
+        onCheckedIn={() => void loadOverviewList()}
+      />
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1440px] px-4 py-4 sm:px-6 sm:py-6 xl:px-8">
+      <div className="mb-4">
+        <button
+          type="button"
+          onClick={handleBackToList}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 sm:text-sm"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          Kembali ke Daftar Rencana
+        </button>
+      </div>
+
       {/* Banner Ringkas Peran + Tombol Simulasi Demo Juri */}
       <div className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-navy-100 bg-white px-4 py-3.5 shadow-xs sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
