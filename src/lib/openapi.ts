@@ -1173,6 +1173,92 @@ export const openApiDocument = {
         },
       },
     },
+    "/api/trips/insights": {
+      get: {
+        tags: ["Trips"],
+        summary: "Ambil AI Insight riwayat pelayaran (keseluruhan atau per trip)",
+        description:
+          "Menghasilkan 3 insight singkat bergaya bullet indikator (negative/warning/positive) dari perbandingan riwayat perjalanan sebelumnya terhadap perjalanan terbaru atau perjalanan terpilih menggunakan LLM OpenRouter dengan cache PostgreSQL (`trip_insights`) dan fallback deterministik.",
+        operationId: "getTripInsights",
+        parameters: [
+          {
+            name: "tripId",
+            in: "query",
+            required: false,
+            schema: { type: "integer", minimum: 1 },
+            description:
+              "ID perjalanan tertentu untuk evaluasi mode SINGLE_TRIP; kosongkan untuk mode OVERALL.",
+          },
+          {
+            name: "refresh",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["true", "false", "1", "0"] },
+            description:
+              "Set true/1 untuk memaksa regenerasi insight dari LLM melewati cache.",
+          },
+        ],
+        responses: {
+          "200": {
+            description:
+              "Daftar 2-4 insight terstruktur berisi severity, headline, detail, mode, source (LLM/CACHE/FALLBACK), modelName, dan generatedAt.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "object",
+                      required: [
+                        "mode",
+                        "tripId",
+                        "tripCode",
+                        "source",
+                        "modelName",
+                        "generatedAt",
+                        "items",
+                      ],
+                      properties: {
+                        mode: {
+                          type: "string",
+                          enum: ["OVERALL", "SINGLE_TRIP"],
+                        },
+                        tripId: { type: "integer", nullable: true },
+                        tripCode: { type: "string", nullable: true },
+                        source: {
+                          type: "string",
+                          enum: ["LLM", "CACHE", "FALLBACK"],
+                        },
+                        modelName: { type: "string", nullable: true },
+                        generatedAt: { type: "string", format: "date-time" },
+                        items: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            required: ["severity", "headline", "detail"],
+                            properties: {
+                              severity: {
+                                type: "string",
+                                enum: ["negative", "warning", "positive"],
+                              },
+                              headline: { type: "string" },
+                              detail: { type: "string" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { description: "Parameter query tidak valid." },
+          "401": { description: "Belum login." },
+          "404": { description: "Pengguna atau riwayat perjalanan tidak ditemukan." },
+        },
+      },
+    },
     "/api/trips/active": {
       get: {
         tags: ["Trips"],

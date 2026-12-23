@@ -5,6 +5,7 @@ import { AgentOrchestratorModuleError } from "@/server/modules/agent-orchestrato
 import { MarineWeatherModuleError } from "@/server/modules/marine-weather";
 import { MarketSyncModuleError } from "@/server/modules/market-sync";
 import { SafetyWatchdogError } from "@/server/modules/safety-watchdog";
+import { TripInsightsModuleError } from "@/server/modules/trip-insights";
 import { TripPlannerModuleError } from "@/server/modules/trip-planner";
 import { TripModuleError } from "@/server/modules/trips";
 import { VesselModuleError } from "@/server/modules/vessels";
@@ -108,6 +109,10 @@ export function handleApiError(error: unknown): Response {
       error.message,
       error.details,
     );
+  }
+
+  if (error instanceof TripInsightsModuleError) {
+    return apiErrorResponse(error.statusCode, error.code, error.message);
   }
 
   if (error instanceof TripModuleError) {

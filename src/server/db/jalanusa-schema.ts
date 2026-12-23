@@ -1019,3 +1019,60 @@ export const jobTracesRelations = relations(jobTraces, ({ one }) => ({
     references: [jobs.jobId],
   }),
 }));
+
+// ============================================================================
+// 6. TRIP INSIGHTS (CACHE HASIL ANALISIS LLM RIWAYAT PELAYARAN)
+// ============================================================================
+
+export const tripInsights = pgTable(
+  "trip_insights",
+  {
+    insightId: bigserial("insight_id", { mode: "number" }).primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.userId, { onDelete: "cascade" }),
+    scope: varchar("scope", { length: 20 })
+      .$type<"OVERALL" | "SINGLE_TRIP">()
+      .notNull(),
+    tripId: integer("trip_id").references(() => trips.tripId, {
+      onDelete: "cascade",
+    }),
+    contextHash: varchar("context_hash", { length: 64 }).notNull(),
+    itemsJson: jsonb("items_json")
+      .$type<
+        Array<{
+          severity: "negative" | "warning" | "positive";
+          headline: string;
+          detail: string;
+        }>
+      >()
+      .notNull(),
+    source: varchar("source", { length: 20 })
+      .$type<"LLM" | "FALLBACK">()
+      .notNull()
+      .default("LLM"),
+    modelName: varchar("model_name", { length: 120 }),
+    generatedAt: timestamp("generated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("idx_trip_insights_lookup").on(
+      table.userId,
+      table.scope,
+      table.tripId,
+      table.generatedAt,
+    ),
+  ],
+);
+
+export const tripInsightsRelations = relations(tripInsights, ({ one }) => ({
+  user: one(users, {
+    fields: [tripInsights.userId],
+    references: [users.userId],
+  }),
+  trip: one(trips, {
+    fields: [tripInsights.tripId],
+    references: [trips.tripId],
+  }),
+}));

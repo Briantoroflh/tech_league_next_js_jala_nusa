@@ -274,3 +274,35 @@ export async function fetchDashboardSummary(): Promise<DashboardSummaryData> {
   });
   return parseApiJson<DashboardSummaryData>(res);
 }
+
+export type TripInsightSeverity = "negative" | "warning" | "positive";
+
+export interface TripInsightItem {
+  severity: TripInsightSeverity;
+  headline: string;
+  detail: string;
+}
+
+export interface TripInsightResponse {
+  mode: "OVERALL" | "SINGLE_TRIP";
+  tripId: number | null;
+  tripCode: string | null;
+  source: "LLM" | "CACHE" | "FALLBACK";
+  modelName: string | null;
+  generatedAt: string;
+  items: TripInsightItem[];
+}
+
+export async function fetchTripInsights(params?: {
+  tripId?: number;
+  refresh?: boolean;
+}): Promise<TripInsightResponse> {
+  const search = new URLSearchParams();
+  if (params?.tripId) search.set("tripId", String(params.tripId));
+  if (params?.refresh) search.set("refresh", "true");
+  const qs = search.toString();
+  const res = await fetch(`/api/trips/insights${qs ? `?${qs}` : ""}`, {
+    cache: "no-store",
+  });
+  return parseApiJson<TripInsightResponse>(res);
+}
