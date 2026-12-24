@@ -22,6 +22,7 @@
     "@neon/env": "^2.1.23",
     "@types/leaflet": "^1.9.23",
     "better-auth": "^1.7.30",
+    "chart.js": "^4.6.3",
     "client-only": "^0.0.1",
     "drizzle-orm": "^0.45.4",
     "leaflet": "^1.9.4",

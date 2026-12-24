@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
+import type { ChartConfiguration } from "chart.js";
 import {
   Anchor,
   ArrowDownRight,
@@ -9,6 +10,7 @@ import {
   Loader2,
   RefreshCw,
 } from "lucide-react";
+import { ChartJsCanvas } from "@/client/components/dashboard/chart-js-canvas";
 import { TideHarborCanvas } from "@/components/tide/tide-harbor-canvas";
 import {
   SAFE_ESTUARY_DEPTH_M,
@@ -89,31 +91,87 @@ export function TideForecastCard({
   const effectiveWaveM = waveOverrideM ?? analysis.current.waveM;
   const waveSimulated = waveOverrideM !== null;
 
-  // Hitung koordinat grafik SVG 24 jam
-  const chartW = 640;
-  const chartH = compact ? 150 : 196;
-  const padL = 36;
-  const padR = 14;
-  const padT = 22;
-  const padB = 26;
-  const plotW = chartW - padL - padR;
-  const plotH = chartH - padT - padB;
-
-  const minScale = 0.3;
-  const maxScale = 1.85;
-  const xFor = (h: number) => padL + (h / 23) * plotW;
-  const yFor = (depth: number) => {
-    const clamped = Math.max(minScale, Math.min(maxScale, depth));
-    const ratio = (clamped - minScale) / (maxScale - minScale);
-    return padT + plotH - ratio * plotH;
-  };
-
-  const linePoints = hours
-    .map((pt) => `${xFor(pt.hour).toFixed(1)},${yFor(pt.depthM).toFixed(1)}`)
-    .join(" ");
-  const areaPoints = `${xFor(0).toFixed(1)},${(padT + plotH).toFixed(1)} ${linePoints} ${xFor(23).toFixed(1)},${(padT + plotH).toFixed(1)}`;
-  const selX = xFor(analysis.current.hour);
-  const selY = yFor(analysis.current.depthM);
+  // Konfigurasi grafik Chart.js 24 jam (klik titik jam untuk pindah waktu)
+  const tideChartConfig = useMemo<ChartConfiguration<"line">>(
+    () => ({
+      type: "line",
+      data: {
+        labels: hours.map((pt) => pt.timeLabel),
+        datasets: [
+          {
+            label: "Tinggi Air Muara",
+            data: hours.map((pt) => pt.depthM),
+            borderColor: "#1f3c8f",
+            backgroundColor: "rgba(14, 165, 233, 0.2)",
+            borderWidth: 2.6,
+            fill: true,
+            tension: 0.35,
+            pointRadius: hours.map((pt) => (pt.hour === selectedHour ? 7 : 3)),
+            pointHoverRadius: 7,
+            pointBackgroundColor: hours.map((pt) =>
+              pt.hour === selectedHour
+                ? "#ff6d00"
+                : pt.depthM >= SAFE_ESTUARY_DEPTH_M
+                  ? "#1f3c8f"
+                  : "#0284c7",
+            ),
+            pointBorderColor: "#ffffff",
+            pointBorderWidth: hours.map((pt) => (pt.hour === selectedHour ? 2.5 : 1.2)),
+          },
+          {
+            label: `Batas Aman (${formatMeter(SAFE_ESTUARY_DEPTH_M)})`,
+            data: hours.map(() => SAFE_ESTUARY_DEPTH_M),
+            borderColor: "#059669",
+            borderWidth: 1.5,
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: false,
+          },
+        ],
+      },
+      options: {
+        onClick: (_event, elements) => {
+          const hit = elements[0];
+          if (!hit) return;
+          const pt = hours[hit.index];
+          if (pt) setSelectedHour(pt.hour);
+        },
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) =>
+                `${ctx.dataset.label}: ${formatMeter(Number(ctx.parsed.y ?? 0))}`,
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: {
+              maxTicksLimit: 8,
+              font: { size: 11, weight: 600 },
+              color: (ctx) =>
+                ctx.index === selectedHour ? "#ff6d00" : "#64748b",
+            },
+          },
+          y: {
+            min: 0.3,
+            max: 1.85,
+            grid: { color: "#dbe3f0" },
+            ticks: {
+              stepSize: 0.5,
+              font: { size: 11 },
+              callback: (val) => `${Number(val).toFixed(1)}m`,
+            },
+          },
+        },
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hours, selectedHour],
+  );
 
   const statusTone =
     analysis.estuaryStatus === "aman"
@@ -313,125 +371,18 @@ export function TideForecastCard({
               </span>
             </div>
 
-            <svg
-              viewBox={`0 0 ${chartW} ${chartH}`}
-              className="h-auto w-full overflow-visible"
-              role="img"
-              aria-label="Grafik pasang surut air laut 24 jam Teluk Pelabuhanratu"
-            >
-              <defs>
-                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.32" />
-                  <stop offset="100%" stopColor="#1f3c8f" stopOpacity="0.03" />
-                </linearGradient>
-              </defs>
+            <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-navy-950 px-2.5 py-0.5 font-bold text-white">
+                {analysis.current.timeLabel} WIB · {formatMeter(analysis.current.depthM)}
+              </span>
+              <span className="text-slate-500">Klik grafik untuk pilih jam</span>
+            </div>
 
-              {[0.5, 1.0, 1.5].map((mVal) => {
-                const y = yFor(mVal);
-                return (
-                  <g key={mVal}>
-                    <line
-                      x1={padL}
-                      y1={y}
-                      x2={chartW - padR}
-                      y2={y}
-                      stroke={mVal === SAFE_ESTUARY_DEPTH_M ? "#059669" : "#dbe3f0"}
-                      strokeWidth={mVal === SAFE_ESTUARY_DEPTH_M ? 1.5 : 1}
-                      strokeDasharray={mVal === SAFE_ESTUARY_DEPTH_M ? "5 5" : undefined}
-                    />
-                    <text
-                      x={padL - 6}
-                      y={y + 3.5}
-                      textAnchor="end"
-                      fontSize="11"
-                      fontWeight={mVal === SAFE_ESTUARY_DEPTH_M ? "700" : "500"}
-                      fill={mVal === SAFE_ESTUARY_DEPTH_M ? "#047857" : "#64748b"}
-                    >
-                      {mVal.toFixed(1)}m
-                    </text>
-                  </g>
-                );
-              })}
-
-              <polygon points={areaPoints} fill={`url(#${gradId})`} />
-              <polyline
-                fill="none"
-                stroke="#1f3c8f"
-                strokeWidth="2.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={linePoints}
-              />
-
-              <line
-                x1={selX}
-                y1={padT}
-                x2={selX}
-                y2={padT + plotH}
-                stroke="#ff6d00"
-                strokeWidth="1.6"
-                strokeDasharray="3 3"
-              />
-
-              {[0, 3, 6, 9, 12, 15, 18, 21].map((h) => (
-                <text
-                  key={h}
-                  x={xFor(h)}
-                  y={chartH - 5}
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontWeight={h === selectedHour ? "800" : "600"}
-                  fill={h === selectedHour ? "#ff6d00" : "#64748b"}
-                >
-                  {String(h).padStart(2, "0")}:00
-                </text>
-              ))}
-
-              {hours.map((pt) => {
-                const x = xFor(pt.hour);
-                const y = yFor(pt.depthM);
-                const active = pt.hour === selectedHour;
-                return (
-                  <g
-                    key={pt.hour}
-                    onClick={() => setSelectedHour(pt.hour)}
-                    className="cursor-pointer"
-                  >
-                    <circle cx={x} cy={y} r={12} fill="transparent" />
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r={active ? 6 : 3}
-                      fill={
-                        active
-                          ? "#ff6d00"
-                          : pt.depthM >= SAFE_ESTUARY_DEPTH_M
-                            ? "#1f3c8f"
-                            : "#0284c7"
-                      }
-                      stroke="#ffffff"
-                      strokeWidth={active ? 2.2 : 1.2}
-                    />
-                  </g>
-                );
-              })}
-
-              <g
-                transform={`translate(${Math.max(padL + 42, Math.min(chartW - padR - 42, selX))}, ${Math.max(15, selY - 17)})`}
-              >
-                <rect x="-40" y="-12" width="80" height="19" rx="9.5" fill="#0e1636" />
-                <text
-                  x="0"
-                  y="1"
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontWeight="700"
-                  fill="#ffffff"
-                >
-                  {analysis.current.timeLabel} · {formatMeter(analysis.current.depthM)}
-                </text>
-              </g>
-            </svg>
+            <ChartJsCanvas
+              config={tideChartConfig}
+              ariaLabel="Grafik pasang surut air laut 24 jam Teluk Pelabuhanratu"
+              className={compact ? "h-40 w-full cursor-pointer" : "h-52 w-full cursor-pointer"}
+            />
           </div>
 
           <div className="space-y-2.5 border-t border-slate-200/70 pt-3">
