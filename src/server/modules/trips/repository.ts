@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   desc,
   eq,
   gte,
@@ -30,6 +31,12 @@ import {
 } from "@/server/db/jalanusa-schema";
 import type {
   ActiveTripDto,
+  OfficerActiveVoyageDto,
+  OfficerCompletedTripAuditDto,
+  OfficerGpsPointDto,
+  OfficerOverdueAlertDto,
+  OfficerResolvedAlertDto,
+  OfficerTelegramLogDto,
   SavedTripDto,
   SaveTripInputDto,
   TripChecklistItemDto,
@@ -1188,5 +1195,514 @@ export class TripRepository {
       status: row.status,
       estimatedReturnAt: row.estimatedReturnAt.toISOString(),
     }));
+  }
+
+  async getOfficerOverviewData(): Promise<{
+    overdueAlerts: OfficerOverdueAlertDto[];
+    activeVoyages: OfficerActiveVoyageDto[];
+    recentTelegramLogs: OfficerTelegramLogDto[];
+    recentResolvedAlerts: OfficerResolvedAlertDto[];
+    recentCompletedTrips: OfficerCompletedTripAuditDto[];
+    ports: string[];
+  }> {
+    const now = new Date();
+    const nowMs = now.getTime();
+    const toMapsUrl = (lat: number, lng: number) =>
+      `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+
+    const [
+      rawOpenAlerts,
+      rawActiveTrips,
+      rawTelegramLogs,
+      rawResolvedAlerts,
+      rawCompletedTrips,
+      rawPorts,
+    ] = await Promise.all([
+      this.db
+        .select({
+          alertId: watchdogAlerts.alertId,
+          tripId: trips.tripId,
+          tripCreatedAt: trips.createdAt,
+          vesselId: vessels.vesselId,
+          vesselName: vessels.vesselName,
+          captainName: users.fullName,
+          departurePortName: ports.portName,
+          targetZoneCode: fishingZones.zoneCode,
+          targetZoneName: fishingZones.zoneName,
+          plannedDepartureAt: trips.plannedDepartureAt,
+          estimatedReturnAt: trips.estimatedReturnAt,
+          estimatedGrossRevenue: trips.estimatedGrossRevenue,
+          fuelLiters: trips.fuelLiters,
+          fuelPricePerLiter: trips.fuelPricePerLiter,
+          iceKg: trips.iceKg,
+          icePricePerKg: trips.icePricePerKg,
+          resolutionStatus: watchdogAlerts.resolutionStatus,
+          isSimulated: watchdogAlerts.isSimulated,
+          triggeredAt: watchdogAlerts.triggeredAt,
+          verificationNotes: watchdogAlerts.verificationNotes,
+          waveHeightM: weatherSnapshots.waveHeightM,
+          windSpeedKnots: weatherSnapshots.windSpeedKnots,
+          lastGpsLogId: watchdogAlerts.lastGpsLogId,
+        })
+        .from(watchdogAlerts)
+        .innerJoin(trips, eq(watchdogAlerts.tripId, trips.tripId))
+        .innerJoin(vessels, eq(trips.vesselId, vessels.vesselId))
+        .innerJoin(users, eq(trips.captainId, users.userId))
+        .innerJoin(ports, eq(trips.departurePortId, ports.portId))
+        .innerJoin(fishingZones, eq(trips.targetZoneId, fishingZones.zoneId))
+        .innerJoin(
+          weatherSnapshots,
+          eq(watchdogAlerts.weatherId, weatherSnapshots.weatherId),
+        )
+        .where(
+          inArray(watchdogAlerts.resolutionStatus, ["OPEN", "ESCALATED_SAR"]),
+        )
+        .orderBy(asc(trips.estimatedReturnAt), asc(watchdogAlerts.triggeredAt)),
+
+      this.db
+        .select({
+          tripId: trips.tripId,
+          tripCreatedAt: trips.createdAt,
+          status: trips.status,
+          vesselId: vessels.vesselId,
+          vesselName: vessels.vesselName,
+          captainName: users.fullName,
+          departurePortId: ports.portId,
+          departurePortName: ports.portName,
+          targetZoneId: fishingZones.zoneId,
+          targetZoneCode: fishingZones.zoneCode,
+          targetZoneName: fishingZones.zoneName,
+          plannedDepartureAt: trips.plannedDepartureAt,
+          estimatedReturnAt: trips.estimatedReturnAt,
+          overdueToleranceMinutes: trips.overdueToleranceMinutes,
+          estimatedGrossRevenue: trips.estimatedGrossRevenue,
+          fuelLiters: trips.fuelLiters,
+          fuelPricePerLiter: trips.fuelPricePerLiter,
+          iceKg: trips.iceKg,
+          icePricePerKg: trips.icePricePerKg,
+        })
+        .from(trips)
+        .innerJoin(vessels, eq(trips.vesselId, vessels.vesselId))
+        .innerJoin(users, eq(trips.captainId, users.userId))
+        .innerJoin(ports, eq(trips.departurePortId, ports.portId))
+        .innerJoin(fishingZones, eq(trips.targetZoneId, fishingZones.zoneId))
+        .where(inArray(trips.status, [...ACTIVE_TRIP_STATUSES]))
+        .orderBy(asc(trips.estimatedReturnAt)),
+
+      this.db
+        .select({
+          notificationId: telegramNotifications.notificationId,
+          tripId: trips.tripId,
+          tripCreatedAt: trips.createdAt,
+          vesselName: vessels.vesselName,
+          captainName: users.fullName,
+          notificationType: telegramNotifications.notificationType,
+          deliveryStatus: telegramNotifications.deliveryStatus,
+          externalMessageId: telegramNotifications.externalMessageId,
+          sentAt: telegramNotifications.sentAt,
+        })
+        .from(telegramNotifications)
+        .innerJoin(trips, eq(telegramNotifications.tripId, trips.tripId))
+        .innerJoin(vessels, eq(trips.vesselId, vessels.vesselId))
+        .innerJoin(users, eq(trips.captainId, users.userId))
+        .orderBy(
+          desc(telegramNotifications.sentAt),
+          desc(telegramNotifications.notificationId),
+        )
+        .limit(30),
+
+      this.db
+        .select({
+          alertId: watchdogAlerts.alertId,
+          tripId: trips.tripId,
+          tripCreatedAt: trips.createdAt,
+          vesselName: vessels.vesselName,
+          captainName: users.fullName,
+          resolutionStatus: watchdogAlerts.resolutionStatus,
+          isSimulated: watchdogAlerts.isSimulated,
+          triggeredAt: watchdogAlerts.triggeredAt,
+          verifiedAt: watchdogAlerts.verifiedAt,
+          verifiedBy: watchdogAlerts.verifiedBy,
+          verificationNotes: watchdogAlerts.verificationNotes,
+        })
+        .from(watchdogAlerts)
+        .innerJoin(trips, eq(watchdogAlerts.tripId, trips.tripId))
+        .innerJoin(vessels, eq(trips.vesselId, vessels.vesselId))
+        .innerJoin(users, eq(trips.captainId, users.userId))
+        .where(
+          inArray(watchdogAlerts.resolutionStatus, [
+            "VERIFIED_ARRIVED",
+            "ESCALATED_SAR",
+          ]),
+        )
+        .orderBy(
+          desc(watchdogAlerts.verifiedAt),
+          desc(watchdogAlerts.triggeredAt),
+        )
+        .limit(20),
+
+      this.db
+        .select({
+          tripId: trips.tripId,
+          tripCreatedAt: trips.createdAt,
+          captainId: trips.captainId,
+          vesselOwnerId: vessels.ownerId,
+          vesselName: vessels.vesselName,
+          captainName: users.fullName,
+          departurePortName: ports.portName,
+          targetZoneCode: fishingZones.zoneCode,
+          targetZoneName: fishingZones.zoneName,
+          actualReturnAt: tripCheckins.actualReturnAt,
+          checkedInBy: tripCheckins.checkedInBy,
+          actualProfit: tripCheckins.actualProfit,
+          estimatedGrossRevenue: trips.estimatedGrossRevenue,
+          fuelLiters: trips.fuelLiters,
+          fuelPricePerLiter: trips.fuelPricePerLiter,
+          iceKg: trips.iceKg,
+          icePricePerKg: trips.icePricePerKg,
+        })
+        .from(tripCheckins)
+        .innerJoin(trips, eq(tripCheckins.tripId, trips.tripId))
+        .innerJoin(vessels, eq(trips.vesselId, vessels.vesselId))
+        .innerJoin(users, eq(trips.captainId, users.userId))
+        .innerJoin(ports, eq(trips.departurePortId, ports.portId))
+        .innerJoin(fishingZones, eq(trips.targetZoneId, fishingZones.zoneId))
+        .orderBy(desc(tripCheckins.actualReturnAt))
+        .limit(20),
+
+      this.db
+        .select({ portName: ports.portName })
+        .from(ports)
+        .orderBy(asc(ports.portName)),
+    ]);
+
+    const relevantTripIds = Array.from(
+      new Set([
+        ...rawOpenAlerts.map((a) => a.tripId),
+        ...rawActiveTrips.map((t) => t.tripId),
+      ]),
+    );
+    const specificGpsIds = rawOpenAlerts
+      .map((a) => a.lastGpsLogId)
+      .filter((id): id is number => id !== null);
+    const actorUserIds = Array.from(
+      new Set([
+        ...rawResolvedAlerts
+          .map((a) => a.verifiedBy)
+          .filter((id): id is number => id !== null),
+        ...rawCompletedTrips.map((c) => c.checkedInBy),
+      ]),
+    );
+
+    const [
+      targetFishRows,
+      checklistRows,
+      tripGpsRows,
+      specificGpsRows,
+      actorRows,
+    ] = await Promise.all([
+      relevantTripIds.length > 0
+        ? this.db
+            .select({
+              tripId: tripTargetFishes.tripId,
+              commonName: fishSpecies.commonName,
+            })
+            .from(tripTargetFishes)
+            .innerJoin(
+              fishSpecies,
+              eq(tripTargetFishes.fishId, fishSpecies.fishId),
+            )
+            .where(inArray(tripTargetFishes.tripId, relevantTripIds))
+        : Promise.resolve([]),
+      relevantTripIds.length > 0
+        ? this.db
+            .select({
+              tripId: tripChecklists.tripId,
+              isChecked: tripChecklists.isChecked,
+            })
+            .from(tripChecklists)
+            .where(inArray(tripChecklists.tripId, relevantTripIds))
+        : Promise.resolve([]),
+      relevantTripIds.length > 0
+        ? this.db
+            .select({
+              gpsLogId: tripGpsLogs.gpsLogId,
+              tripId: tripGpsLogs.tripId,
+              latitude: tripGpsLogs.latitude,
+              longitude: tripGpsLogs.longitude,
+              recordedAt: tripGpsLogs.recordedAt,
+            })
+            .from(tripGpsLogs)
+            .where(inArray(tripGpsLogs.tripId, relevantTripIds))
+            .orderBy(desc(tripGpsLogs.recordedAt), desc(tripGpsLogs.gpsLogId))
+        : Promise.resolve([]),
+      specificGpsIds.length > 0
+        ? this.db
+            .select({
+              gpsLogId: tripGpsLogs.gpsLogId,
+              tripId: tripGpsLogs.tripId,
+              latitude: tripGpsLogs.latitude,
+              longitude: tripGpsLogs.longitude,
+              recordedAt: tripGpsLogs.recordedAt,
+            })
+            .from(tripGpsLogs)
+            .where(inArray(tripGpsLogs.gpsLogId, specificGpsIds))
+        : Promise.resolve([]),
+      actorUserIds.length > 0
+        ? this.db
+            .select({
+              userId: users.userId,
+              fullName: users.fullName,
+            })
+            .from(users)
+            .where(inArray(users.userId, actorUserIds))
+        : Promise.resolve([]),
+    ]);
+
+    const fishesByTrip = new Map<number, string[]>();
+    for (const f of targetFishRows) {
+      const list = fishesByTrip.get(f.tripId) ?? [];
+      list.push(f.commonName);
+      fishesByTrip.set(f.tripId, list);
+    }
+
+    const checklistByTrip = new Map<number, { ready: number; total: number }>();
+    for (const c of checklistRows) {
+      const current = checklistByTrip.get(c.tripId) ?? { ready: 0, total: 0 };
+      current.total += 1;
+      if (c.isChecked) current.ready += 1;
+      checklistByTrip.set(c.tripId, current);
+    }
+
+    const latestGpsByTrip = new Map<number, OfficerGpsPointDto>();
+    for (const g of tripGpsRows) {
+      if (!latestGpsByTrip.has(g.tripId)) {
+        const lat = Number(g.latitude);
+        const lng = Number(g.longitude);
+        latestGpsByTrip.set(g.tripId, {
+          gpsLogId: g.gpsLogId,
+          latitude: lat,
+          longitude: lng,
+          recordedAt: g.recordedAt.toISOString(),
+          googleMapsUrl: toMapsUrl(lat, lng),
+        });
+      }
+    }
+
+    const gpsById = new Map<number, OfficerGpsPointDto>();
+    for (const g of specificGpsRows) {
+      const lat = Number(g.latitude);
+      const lng = Number(g.longitude);
+      gpsById.set(g.gpsLogId, {
+        gpsLogId: g.gpsLogId,
+        latitude: lat,
+        longitude: lng,
+        recordedAt: g.recordedAt.toISOString(),
+        googleMapsUrl: toMapsUrl(lat, lng),
+      });
+    }
+
+    const userNameById = new Map<number, string>();
+    for (const u of actorRows) {
+      userNameById.set(u.userId, u.fullName);
+    }
+
+    const activeAlertByTrip = new Map<
+      number,
+      { alertId: number; status: "OPEN" | "ESCALATED_SAR" }
+    >();
+    for (const a of rawOpenAlerts) {
+      if (
+        !activeAlertByTrip.has(a.tripId) &&
+        (a.resolutionStatus === "OPEN" ||
+          a.resolutionStatus === "ESCALATED_SAR")
+      ) {
+        activeAlertByTrip.set(a.tripId, {
+          alertId: a.alertId,
+          status: a.resolutionStatus,
+        });
+      }
+    }
+
+    const overdueAlerts: OfficerOverdueAlertDto[] = rawOpenAlerts
+      .filter(
+        (
+          a,
+        ): a is typeof a & { resolutionStatus: "OPEN" | "ESCALATED_SAR" } =>
+          a.resolutionStatus === "OPEN" ||
+          a.resolutionStatus === "ESCALATED_SAR",
+      )
+      .map((a) => {
+        const waveHeightM = Number(a.waveHeightM);
+        const windSpeedKnots = Number(a.windSpeedKnots);
+        const overdueMinutes = Math.max(
+          0,
+          Math.floor((nowMs - a.estimatedReturnAt.getTime()) / 60_000),
+        );
+        const lastKnownGps =
+          (a.lastGpsLogId ? gpsById.get(a.lastGpsLogId) : undefined) ??
+          latestGpsByTrip.get(a.tripId) ??
+          null;
+
+        return {
+          alertId: a.alertId,
+          tripId: a.tripId,
+          tripCode: formatTripCode(a.tripId, a.tripCreatedAt),
+          vesselId: a.vesselId,
+          vesselName: a.vesselName,
+          captainName: a.captainName,
+          departurePortName: a.departurePortName,
+          targetZoneCode: a.targetZoneCode,
+          targetZoneName: a.targetZoneName,
+          plannedDepartureAt: a.plannedDepartureAt.toISOString(),
+          estimatedReturnAt: a.estimatedReturnAt.toISOString(),
+          overdueMinutes,
+          resolutionStatus: a.resolutionStatus,
+          isSimulated: a.isSimulated,
+          triggeredAt: a.triggeredAt.toISOString(),
+          verificationNotes: a.verificationNotes ?? null,
+          weather: {
+            waveHeightM,
+            windSpeedKnots,
+            safetyStatus: classifySafetyStatus(waveHeightM),
+          },
+          lastKnownGps,
+          estimatedNetProfit: calculateEstimatedNetProfit({
+            estimatedGrossRevenue: Number(a.estimatedGrossRevenue),
+            fuelLiters: Number(a.fuelLiters),
+            fuelPricePerLiter: Number(a.fuelPricePerLiter),
+            iceKg: Number(a.iceKg),
+            icePricePerKg: Number(a.icePricePerKg),
+          }),
+        };
+      });
+
+    const activeVoyages: OfficerActiveVoyageDto[] = rawActiveTrips.map((t) => {
+      const startMs = t.plannedDepartureAt.getTime();
+      const endMs = t.estimatedReturnAt.getTime();
+      const rawPct =
+        endMs > startMs
+          ? Math.round(((nowMs - startMs) / (endMs - startMs)) * 100)
+          : 0;
+      const progressPct = Math.max(0, Math.min(100, rawPct));
+      const diffMinutes = Math.round((endMs - nowMs) / 60_000);
+      const minutesUntilEta = Math.max(0, diffMinutes);
+      const overdueMinutes = diffMinutes < 0 ? Math.abs(diffMinutes) : 0;
+      const cl = checklistByTrip.get(t.tripId) ?? { ready: 0, total: 0 };
+      const activeAlert = activeAlertByTrip.get(t.tripId) ?? null;
+
+      return {
+        tripId: t.tripId,
+        tripCode: formatTripCode(t.tripId, t.tripCreatedAt),
+        status: t.status,
+        vesselId: t.vesselId,
+        vesselName: t.vesselName,
+        captainName: t.captainName,
+        departurePortId: t.departurePortId,
+        departurePortName: t.departurePortName,
+        targetZoneId: t.targetZoneId,
+        targetZoneCode: t.targetZoneCode,
+        targetZoneName: t.targetZoneName,
+        targetFishes: fishesByTrip.get(t.tripId) ?? [],
+        plannedDepartureAt: t.plannedDepartureAt.toISOString(),
+        estimatedReturnAt: t.estimatedReturnAt.toISOString(),
+        overdueToleranceMinutes: t.overdueToleranceMinutes,
+        progressPct,
+        minutesUntilEta,
+        overdueMinutes,
+        estimatedNetProfit: calculateEstimatedNetProfit({
+          estimatedGrossRevenue: Number(t.estimatedGrossRevenue),
+          fuelLiters: Number(t.fuelLiters),
+          fuelPricePerLiter: Number(t.fuelPricePerLiter),
+          iceKg: Number(t.iceKg),
+          icePricePerKg: Number(t.icePricePerKg),
+        }),
+        checklistReadyCount: cl.ready,
+        checklistTotalCount: cl.total,
+        lastKnownGps: latestGpsByTrip.get(t.tripId) ?? null,
+        activeAlertId: activeAlert?.alertId ?? null,
+        activeAlertStatus: activeAlert?.status ?? null,
+      };
+    });
+
+    const recentTelegramLogs: OfficerTelegramLogDto[] = rawTelegramLogs.map(
+      (n) => ({
+        notificationId: n.notificationId,
+        tripId: n.tripId,
+        tripCode: formatTripCode(n.tripId, n.tripCreatedAt),
+        vesselName: n.vesselName,
+        captainName: n.captainName,
+        notificationType: n.notificationType,
+        deliveryStatus: n.deliveryStatus,
+        externalMessageId: n.externalMessageId ?? null,
+        sentAt: n.sentAt.toISOString(),
+      }),
+    );
+
+    const recentResolvedAlerts: OfficerResolvedAlertDto[] = rawResolvedAlerts
+      .filter(
+        (
+          a,
+        ): a is typeof a & {
+          resolutionStatus: "VERIFIED_ARRIVED" | "ESCALATED_SAR";
+        } =>
+          a.resolutionStatus === "VERIFIED_ARRIVED" ||
+          a.resolutionStatus === "ESCALATED_SAR",
+      )
+      .map((a) => ({
+        alertId: a.alertId,
+        tripId: a.tripId,
+        tripCode: formatTripCode(a.tripId, a.tripCreatedAt),
+        vesselName: a.vesselName,
+        captainName: a.captainName,
+        resolutionStatus: a.resolutionStatus,
+        isSimulated: a.isSimulated,
+        triggeredAt: a.triggeredAt.toISOString(),
+        verifiedAt: a.verifiedAt ? a.verifiedAt.toISOString() : null,
+        verifiedByName: a.verifiedBy
+          ? (userNameById.get(a.verifiedBy) ?? null)
+          : null,
+        verificationNotes: a.verificationNotes ?? null,
+      }));
+
+    const recentCompletedTrips: OfficerCompletedTripAuditDto[] =
+      rawCompletedTrips.map((c) => {
+        const estimatedNetProfit = calculateEstimatedNetProfit({
+          estimatedGrossRevenue: Number(c.estimatedGrossRevenue),
+          fuelLiters: Number(c.fuelLiters),
+          fuelPricePerLiter: Number(c.fuelPricePerLiter),
+          iceKg: Number(c.iceKg),
+          icePricePerKg: Number(c.icePricePerKg),
+        });
+        const actualProfit = Math.round(Number(c.actualProfit));
+        const isOfficerOverride =
+          c.checkedInBy !== c.captainId && c.checkedInBy !== c.vesselOwnerId;
+
+        return {
+          tripId: c.tripId,
+          tripCode: formatTripCode(c.tripId, c.tripCreatedAt),
+          vesselName: c.vesselName,
+          captainName: c.captainName,
+          departurePortName: c.departurePortName,
+          targetZoneCode: c.targetZoneCode,
+          targetZoneName: c.targetZoneName,
+          actualReturnAt: c.actualReturnAt.toISOString(),
+          checkedInByName:
+            userNameById.get(c.checkedInBy) ?? c.captainName,
+          isOfficerOverride,
+          estimatedNetProfit,
+          actualProfit,
+          profitDelta: Math.round(actualProfit - estimatedNetProfit),
+        };
+      });
+
+    return {
+      overdueAlerts,
+      activeVoyages,
+      recentTelegramLogs,
+      recentResolvedAlerts,
+      recentCompletedTrips,
+      ports: rawPorts.map((p) => p.portName),
+    };
   }
 }

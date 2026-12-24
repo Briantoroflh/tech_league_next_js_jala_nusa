@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronDown, Loader2, ShieldCheck, UserRound } from "lucide-react";
 import { useVesselSession } from "@/client/vessel-session-provider";
 import type { RoleCode } from "@/client/lib/vessel-api";
@@ -23,6 +24,8 @@ export function ProfileSwitcher({
 }: {
   variant?: "light" | "dark";
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const { activeRole, activeVessel, isSwitchingRole, switchRole } =
     useVesselSession();
   const [open, setOpen] = useState(false);
@@ -66,6 +69,13 @@ export function ProfileSwitcher({
     try {
       await switchRole(roleCode);
       setOpen(false);
+      if (
+        roleCode === "PETUGAS_DERMAGA" &&
+        pathname !== "/dashboard" &&
+        !pathname.startsWith("/profil-kapal")
+      ) {
+        router.push("/dashboard");
+      }
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Gagal mengganti peran.",

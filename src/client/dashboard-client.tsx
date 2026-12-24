@@ -225,6 +225,14 @@ export default function DashboardClient() {
           activeZoneId={activeZoneId}
           onSelectZone={setActiveZoneId}
           stormMode={stormMode}
+          isWeatherFallback={weatherData?.isFallback ?? false}
+          isWeatherSimulated={
+            weatherData?.simulateStorm === true ||
+            (weatherData?.zones.some((z) => z.isSimulated) ?? false)
+          }
+          initialSummary={dashboardSummary}
+          tideAnalysis={tideAnalysis}
+          onOpenTide={openTideDialog}
         />
       ) : (
         <>

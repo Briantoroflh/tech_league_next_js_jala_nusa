@@ -1,35 +1,57 @@
 "use client";
 
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  Anchor,
-  ArrowRight,
+  ArrowUpRight,
   CheckCircle2,
-  Clock,
-  MapPin,
-  Radio,
-  Send,
-  ShieldAlert,
-  ShieldCheck,
-  Ship,
-  TrendingUp,
+  Compass,
+  Waves,
+  Wind,
 } from "lucide-react";
-import { formatRupiah, formatWave } from "@/client/lib/demo-data";
+import { useVesselSession } from "@/client/vessel-session-provider";
 import {
-  completeTripAndLearn,
-  resetDemoTrip,
-  triggerOverdueWatchdog,
-  useJalaNusaState,
-} from "@/client/lib/jalanusa-store";
+  fetchOfficerOverview,
+  patchResolveWatchdogAlert,
+  postTriggerTripWatchdog,
+  postWatchdogScan,
+  type OfficerActiveVoyage,
+  type OfficerOverviewData,
+} from "@/client/lib/officer-dashboard-api";
+import {
+  postTripCheckin,
+  type DashboardSummaryData,
+} from "@/client/lib/trips-api";
+import { analyzeTideHour, formatMeter } from "@/lib/tide-data";
 import type { ZoneSummaryItem } from "./dashboard-stats";
 import WeatherMapCard from "./weather-map-card";
+import {
+  OfficerActionDialog,
+  type OfficerDialogAction,
+} from "./officer/officer-action-dialog";
+import { OfficerActiveVoyagesList } from "./officer/officer-active-voyages-list";
+import { OfficerDetailLogsPanel } from "./officer/officer-detail-logs-panel";
+import { OfficerHazardPanel } from "./officer/officer-hazard-panel";
+import { OfficerKpiGrid } from "./officer/officer-kpi-grid";
+import { OfficerOverdueAlertsPanel } from "./officer/officer-overdue-alerts-panel";
+import {
+  OfficerStatusBanner,
+  type OfficerBannerLevel,
+} from "./officer/officer-status-banner";
+import { OfficerTripDetailDrawer } from "./officer/officer-trip-detail-drawer";
+
+const POLL_INTERVAL_MS = 60_000;
 
 interface AdminPoskoDashboardProps {
   evaluations: ZoneSummaryItem[];
   activeZoneId: "A" | "B" | "C";
   onSelectZone: (id: "A" | "B" | "C") => void;
   stormMode: boolean;
+  isWeatherFallback: boolean;
+  isWeatherSimulated: boolean;
+  initialSummary: DashboardSummaryData | null;
+  tideAnalysis: ReturnType<typeof analyzeTideHour>;
+  onOpenTide: () => void;
 }
 
 export default function AdminPoskoDashboard({
@@ -37,314 +59,495 @@ export default function AdminPoskoDashboard({
   activeZoneId,
   onSelectZone,
   stormMode,
+  isWeatherFallback,
+  isWeatherSimulated,
+  initialSummary,
+  tideAnalysis,
+  onOpenTide,
 }: AdminPoskoDashboardProps) {
-  const state = useJalaNusaState();
-  const trip = state.activeTrip;
-  const isAlarm = trip?.status === "OVERDUE_ALARM";
+  const { activeVessel } = useVesselSession();
+  const [overview, setOverview] = useState<OfficerOverviewData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
 
-  const fleetRows = [
-    {
-      name: state.vessel.vesselName,
-      captain: state.vessel.captainName,
-      zone: trip ? `${trip.zoneCode} — ${trip.zoneName}` : "Dermaga Pelabuhanratu",
-      schedule: trip ? `${trip.departureTime} – ${trip.returnEta}` : "Sudah bersandar",
-      status: isAlarm ? ("overdue" as const) : trip ? ("sailing" as const) : ("docked" as const),
-      profit: trip ? trip.estimatedNetProfit : state.history[0]?.actualProfit ?? 695_000,
-      coords: trip
-        ? `${trip.lastKnownGps.lat.toFixed(4)}, ${trip.lastKnownGps.lng.toFixed(4)}`
-        : "-6.9880, 106.5440",
-    },
-    {
-      name: "KM Samudra 05",
-      captain: "Pak Hendra Wijaya",
-      zone: "Zona A — Pesisir Selatan",
-      schedule: "04:45 – 11:30 WIB",
-      status: "docked" as const,
-      profit: 540_000,
-      coords: "-6.9880, 106.5440",
-    },
-    {
-      name: "KM Nusantara 01",
-      captain: "Pak Rahmat Hidayat",
-      zone: "Zona B — Teluk Timur",
-      schedule: "05:00 – 13:00 WIB",
-      status: "sailing" as const,
-      profit: 620_000,
-      coords: "-7.0920, 106.3650",
-    },
-  ];
+  const [dialogAction, setDialogAction] = useState<OfficerDialogAction | null>(
+    null,
+  );
+  const [isSubmittingAction, setIsSubmittingAction] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [triggeringTripId, setTriggeringTripId] = useState<number | null>(null);
+  const [detailTripId, setDetailTripId] = useState<number | null>(null);
 
-  const sailingCount = fleetRows.filter((f) => f.status === "sailing").length;
-  const dockedCount = fleetRows.filter((f) => f.status === "docked").length;
-  const overdueCount = fleetRows.filter((f) => f.status === "overdue").length;
-  const totalProfit = fleetRows.reduce((sum, f) => sum + f.profit, 0);
+  const showToast = useCallback((tone: "success" | "error", text: string) => {
+    setToast({ tone, text });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const loadOverview = useCallback(async (mode: "initial" | "refresh") => {
+    if (mode === "initial") setIsLoading(true);
+    else setIsRefreshing(true);
+
+    try {
+      const data = await fetchOfficerOverview();
+      setOverview(data);
+      setLoadError(null);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Gagal memuat data dashboard posko.";
+      setLoadError(message);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    fetchOfficerOverview()
+      .then((data) => {
+        if (!active) return;
+        setOverview(data);
+        setLoadError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat data dashboard posko.",
+        );
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadOverview("refresh");
+      }
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [loadOverview]);
+
+  const summary = overview?.summary ?? initialSummary;
+  const overdueAlerts = useMemo(
+    () => overview?.overdueAlerts ?? [],
+    [overview?.overdueAlerts],
+  );
+  const activeVoyages = useMemo(
+    () => overview?.activeVoyages ?? [],
+    [overview?.activeVoyages],
+  );
+
+  const approachingEtaCount = useMemo(
+    () =>
+      activeVoyages.filter(
+        (v) =>
+          v.status !== "OVERDUE" &&
+          v.overdueMinutes === 0 &&
+          v.activeAlertId === null &&
+          v.minutesUntilEta <= 60,
+      ).length,
+    [activeVoyages],
+  );
+
+  const overdueCount = Math.max(
+    overdueAlerts.length,
+    summary?.overdueTrips ?? 0,
+  );
+
+  const bannerLevel: OfficerBannerLevel =
+    overdueCount > 0
+      ? "darurat"
+      : approachingEtaCount > 0
+        ? "perhatian"
+        : "aman";
+
+  const portName =
+    activeVessel?.homePort.portName ??
+    overview?.fleetReadiness.ports[0] ??
+    "Dermaga Pelabuhanratu";
+
+  const activeZoneEval =
+    evaluations.find((e) => e.zone.id === activeZoneId) ?? evaluations[0];
+
+  const handleScanWatchdog = async () => {
+    setIsScanning(true);
+    try {
+      const res = await postWatchdogScan();
+      await loadOverview("refresh");
+      if (res.triggeredCount > 0) {
+        showToast(
+          "error",
+          `Scan Watchdog selesai: ${res.triggeredCount} trip overdue baru terdeteksi.`,
+        );
+      } else {
+        showToast(
+          "success",
+          `Scan Watchdog selesai (${res.candidatesCount} kandidat dicek, tidak ada alert baru).`,
+        );
+      }
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof Error ? err.message : "Gagal menjalankan scan watchdog.",
+      );
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  const handleConfirmArrivalFromVoyage = (voyage: OfficerActiveVoyage) => {
+    setActionError(null);
+    if (voyage.activeAlertId !== null) {
+      const matchingAlert = overdueAlerts.find(
+        (a) => a.alertId === voyage.activeAlertId,
+      );
+      if (matchingAlert) {
+        setDialogAction({ type: "verify_alert", alert: matchingAlert });
+        return;
+      }
+    }
+    setDialogAction({ type: "checkin_trip", voyage });
+  };
+
+  const handleConfirmVerifyAlert = async (alertId: number, notes: string) => {
+    setIsSubmittingAction(true);
+    setActionError(null);
+    try {
+      await patchResolveWatchdogAlert(alertId, {
+        resolutionStatus: "VERIFIED_ARRIVED",
+        ...(notes ? { verificationNotes: notes } : {}),
+      });
+      setDialogAction(null);
+      await loadOverview("refresh");
+      showToast(
+        "success",
+        "Kapal berhasil diverifikasi sudah sandar dan tercatat di log audit.",
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Gagal memverifikasi kedatangan kapal.",
+      );
+    } finally {
+      setIsSubmittingAction(false);
+    }
+  };
+
+  const handleConfirmEscalateSar = async (alertId: number, notes: string) => {
+    setIsSubmittingAction(true);
+    setActionError(null);
+    try {
+      await patchResolveWatchdogAlert(alertId, {
+        resolutionStatus: "ESCALATED_SAR",
+        ...(notes ? { verificationNotes: notes } : {}),
+      });
+      setDialogAction(null);
+      await loadOverview("refresh");
+      showToast(
+        "error",
+        "Alert berhasil dieskalasi ke penanganan SAR (ESCALATED_SAR).",
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal melakukan eskalasi SAR.",
+      );
+    } finally {
+      setIsSubmittingAction(false);
+    }
+  };
+
+  const handleConfirmCheckinTrip = async (
+    tripId: number,
+    actualProfit: number,
+  ) => {
+    setIsSubmittingAction(true);
+    setActionError(null);
+    try {
+      await postTripCheckin(tripId, actualProfit);
+      setDialogAction(null);
+      await loadOverview("refresh");
+      showToast(
+        "success",
+        "Konfirmasi sandar (Officer Override) berhasil disimpan ke audit.",
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal mengonfirmasi sandar.",
+      );
+    } finally {
+      setIsSubmittingAction(false);
+    }
+  };
+
+  const handleTriggerWatchdog = async (voyage: OfficerActiveVoyage) => {
+    setTriggeringTripId(voyage.tripId);
+    try {
+      await postTriggerTripWatchdog(voyage.tripId, { isSimulated: true });
+      await loadOverview("refresh");
+      showToast(
+        "error",
+        `Simulasi watchdog dipicu untuk ${voyage.vesselName}. Alert muncul di Tier 2.`,
+      );
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof Error
+          ? err.message
+          : "Gagal memicu simulasi watchdog.",
+      );
+    } finally {
+      setTriggeringTripId(null);
+    }
+  };
+
+  const estuaryOk = tideAnalysis.estuaryStatus === "aman";
 
   return (
     <div className="space-y-5">
-      {/* Kartu Ringkasan Armada */}
-      <section
-        aria-label="Ringkasan armada posko"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-      >
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm shadow-slate-900/5">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-            <Ship className="size-4 text-navy-700" aria-hidden />
-            <span>Sedang Melaut</span>
-          </div>
-          <p className="mt-1.5 text-2xl font-extrabold text-slate-900 tabular-nums">
-            {sailingCount} kapal
-          </p>
-          <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-            Terpantau posko
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-200/80 bg-safe-50/70 p-4 shadow-sm shadow-slate-900/5">
-          <div className="flex items-center gap-2 text-xs font-bold text-safe-700">
-            <CheckCircle2 className="size-4" aria-hidden />
-            <span>Sandar Aman</span>
-          </div>
-          <p className="mt-1.5 text-2xl font-extrabold text-safe-700 tabular-nums">
-            {dockedCount} kapal
-          </p>
-          <p className="mt-0.5 text-[11px] font-medium text-emerald-800">
-            Sudah lapor pulang
-          </p>
-        </div>
-
+      {toast && (
         <div
-          className={`rounded-2xl border p-4 shadow-sm shadow-slate-900/5 ${
-            overdueCount > 0
-              ? "border-danger-500/40 bg-danger-50"
-              : "border-slate-200/90 bg-white"
+          role="status"
+          aria-live="polite"
+          className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold sm:text-sm ${
+            toast.tone === "success"
+              ? "border-emerald-200 bg-safe-50 text-safe-700"
+              : "border-red-200 bg-red-50 text-red-700"
           }`}
         >
-          <div
-            className={`flex items-center gap-2 text-xs font-bold ${
-              overdueCount > 0 ? "text-danger-500" : "text-slate-500"
-            }`}
-          >
-            <AlertTriangle className="size-4" aria-hidden />
-            <span>Telat Pulang</span>
-          </div>
-          <p
-            className={`mt-1.5 text-2xl font-extrabold tabular-nums ${
-              overdueCount > 0 ? "text-danger-500" : "text-slate-900"
-            }`}
-          >
-            {overdueCount} kapal
-          </p>
-          <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-            {overdueCount > 0 ? "Perlu cek segera" : "Semua sesuai jadwal"}
-          </p>
+          {toast.tone === "success" ? (
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>{toast.text}</span>
         </div>
+      )}
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm shadow-slate-900/5">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-            <TrendingUp className="size-4 text-safe-700" aria-hidden />
-            <span>Total Untung Armada</span>
-          </div>
-          <p className="mt-1.5 truncate text-xl font-extrabold text-safe-700 tabular-nums sm:text-2xl">
-            {formatRupiah(totalProfit)}
-          </p>
-          <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-            Perkiraan hari ini
-          </p>
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-700"
+        >
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void loadOverview("refresh")}
+            className="rounded-lg bg-red-700 px-3 py-1 text-xs font-extrabold text-white hover:bg-red-800"
+          >
+            Coba Lagi
+          </button>
         </div>
-      </section>
+      )}
 
-      {/* Daftar Pantauan Armada */}
+      {/* TIER 0: PERINGATAN DINI GEMPA, TSUNAMI & GELOMBANG EKSTREM */}
+      <OfficerHazardPanel
+        onViewTripDetail={setDetailTripId}
+        onNotify={showToast}
+      />
+
+      {/* TIER 1: RINGKASAN EKSEKUTIF */}
+      <OfficerStatusBanner
+        level={bannerLevel}
+        overdueCount={overdueCount}
+        approachingEtaCount={approachingEtaCount}
+        portName={portName}
+        generatedAt={overview?.generatedAt ?? summary?.generatedAt ?? null}
+        isRefreshing={isRefreshing}
+        isScanning={isScanning}
+        onRefresh={() => void loadOverview("refresh")}
+        onScanWatchdog={() => void handleScanWatchdog()}
+      />
+
+      <OfficerKpiGrid
+        summary={summary}
+        overdueAlertsCount={overdueAlerts.length}
+        isLoading={isLoading}
+      />
+
+      {/* TIER 2: PRIORITAS ALERT OVERDUE + SITUASI LAUT & PASANG SURUT */}
+      <OfficerOverdueAlertsPanel
+        alerts={overdueAlerts}
+        isLoading={isLoading}
+        onVerifyArrived={(alert) => {
+          setActionError(null);
+          setDialogAction({ type: "verify_alert", alert });
+        }}
+        onEscalateSar={(alert) => {
+          setActionError(null);
+          setDialogAction({ type: "escalate_sar", alert });
+        }}
+        onViewDetail={setDetailTripId}
+      />
+
       <section
-        aria-labelledby="fleet-monitor-title"
-        className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm shadow-slate-900/5 sm:p-6"
+        aria-label="Peta cuaca zona dan kondisi pasang surut muara"
+        className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,1fr)] xl:items-stretch"
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2
-              id="fleet-monitor-title"
-              className="flex items-center gap-2 text-lg font-extrabold text-slate-900"
-            >
-              <Radio className="size-4.5 text-safe-700" aria-hidden />
-              Pantauan Kapal {state.vessel.homePort}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Konfirmasi kepulangan kapal atau cek posisi terakhir dari Posko Dermaga.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {trip && !isAlarm && (
-              <button
-                type="button"
-                onClick={triggerOverdueWatchdog}
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-danger-50 px-3 py-2 text-xs font-bold text-danger-500 transition hover:bg-red-100"
-              >
-                <ShieldAlert className="size-3.5" aria-hidden />
-                Coba Simulasi Telat
-              </button>
-            )}
-            {!trip && (
-              <button
-                type="button"
-                onClick={resetDemoTrip}
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-3 py-2 text-xs font-bold text-navy-800 transition hover:bg-navy-100"
-              >
-                <Anchor className="size-3.5" aria-hidden />
-                Muat Ulang Trip Aktif
-              </button>
-            )}
-            <Link
-              href="/pelayaran"
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-navy-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-navy-800"
-            >
-              <span>Buka Detail Pelayaran</span>
-              <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
-          </div>
-        </div>
-
-        <ul className="mt-4 space-y-3">
-          {fleetRows.map((boat, idx) => {
-            const isPrimary = idx === 0;
-            return (
-              <li
-                key={boat.name}
-                className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center ${
-                  boat.status === "overdue"
-                    ? "border-danger-500/50 bg-danger-50/60"
-                    : "border-slate-200/80 bg-slate-50/60"
-                }`}
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-extrabold text-slate-900">
-                      {boat.name}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        boat.status === "overdue"
-                          ? "bg-danger-500 text-white"
-                          : boat.status === "sailing"
-                            ? "bg-navy-50 text-navy-800"
-                            : "bg-safe-50 text-safe-700"
-                      }`}
-                    >
-                      {boat.status === "overdue"
-                        ? "Telat Pulang"
-                        : boat.status === "sailing"
-                          ? "Sedang Melaut"
-                          : "Sandar Aman"}
-                    </span>
-                  </div>
-                  <p className="text-xs font-medium text-slate-600">
-                    Nakhoda: <strong>{boat.captain}</strong> · {boat.zone}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="size-3" aria-hidden />
-                      {boat.schedule}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="size-3" aria-hidden />
-                      {boat.coords}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                  {isPrimary && trip ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          completeTripAndLearn(
-                            trip.estimatedNetProfit,
-                            "Petugas Dermaga",
-                          )
-                        }
-                        className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-safe-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-800 sm:flex-none"
-                      >
-                        <ShieldCheck className="size-4" aria-hidden />
-                        Konfirmasi Sudah Sandar
-                      </button>
-                      <a
-                        href={`https://maps.google.com/?q=${boat.coords.replace(" ", "")}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
-                      >
-                        <MapPin className="size-3.5" aria-hidden />
-                        Peta
-                      </a>
-                    </>
-                  ) : (
-                    <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-extrabold text-safe-700 tabular-nums">
-                      {formatRupiah(boat.profit)}
-                    </span>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {/* Peta Zona + Log Telegram Posko */}
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,1fr)] xl:items-stretch">
         <WeatherMapCard
           evaluations={evaluations}
           activeZoneId={activeZoneId}
           onSelectZone={onSelectZone}
           stormMode={stormMode}
+          isFallback={isWeatherFallback}
+          isSimulated={isWeatherSimulated}
         />
 
-        <div className="flex flex-col rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-600">
-              <Send className="size-4" aria-hidden />
-            </span>
+        {/* Kartu Cuaca Zona & Pasang Surut Muara */}
+        <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/5 sm:p-6">
+          <div className="space-y-4">
+            {/* Pasang surut muara */}
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">
-                Laporan Masuk Telegram Posko
-              </h2>
-              <p className="text-xs text-slate-500">
-                Pesan otomatis dari kapal ke {state.vessel.homePort}
-              </p>
-            </div>
-          </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-600">
+                    <Waves className="size-4.5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900">
+                      Pasang Surut Muara
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Pukul {tideAnalysis.current.timeLabel} · tren{" "}
+                      {tideAnalysis.trend}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                    estuaryOk
+                      ? "bg-safe-50 text-safe-700"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {estuaryOk ? "Aman Sandar" : "Waspada Dangkal"}
+                </span>
+              </div>
 
-          <div className="mt-4 flex-1 space-y-2.5 overflow-y-auto">
-            {state.telegramLogs.slice(0, 4).map((log) => (
-              <article
-                key={log.id}
-                className={`rounded-2xl border p-3.5 text-xs ${
-                  log.type === "DARURAT"
-                    ? "border-red-200 bg-danger-50/70"
-                    : log.type === "PULANG"
-                      ? "border-emerald-200 bg-safe-50/60"
-                      : "border-slate-200/80 bg-[#f6f9fe]"
-                }`}
-              >
-                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-extrabold text-slate-900">{log.title}</span>
-                  <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold tabular-nums text-slate-500">
-                    {log.timestamp}
+              <div className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+                <p className="text-2xl font-extrabold text-navy-900 tabular-nums">
+                  {formatMeter(tideAnalysis.current.depthM)}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  {tideAnalysis.estuaryMessage}
+                </p>
+              </div>
+            </div>
+
+            {/* Cuaca zona terpilih */}
+            {activeZoneEval && (
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                    <Compass
+                      className="size-3.5 text-navy-700"
+                      aria-hidden="true"
+                    />
+                    {activeZoneEval.zone.code} — {activeZoneEval.zone.name}
+                  </p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                      activeZoneEval.result.waveStatus === "aman"
+                        ? "bg-safe-50 text-safe-700"
+                        : activeZoneEval.result.waveStatus === "waspada"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-red-100 text-red-700"
+                    }`}
+                  >
+                    {activeZoneEval.result.waveStatus.toUpperCase()}
                   </span>
                 </div>
-                <p className="leading-relaxed text-slate-700">
-                  {log.lines[0]} {log.lines[1] ?? ""}
-                </p>
-              </article>
-            ))}
+                <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-slate-50 px-3 py-2">
+                    <p className="text-[11px] text-slate-500">Tinggi Ombak</p>
+                    <p className="mt-0.5 font-extrabold text-slate-900 tabular-nums">
+                      {activeZoneEval.result.waveM.toFixed(1)} m
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-3 py-2">
+                    <p className="flex items-center gap-1 text-[11px] text-slate-500">
+                      <Wind className="size-3" aria-hidden="true" />
+                      Angin
+                    </p>
+                    <p className="mt-0.5 font-extrabold text-slate-900 tabular-nums">
+                      {activeZoneEval.result.windKnot} knot
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          {trip && (
-            <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-medium text-slate-600">
-              Cuaca {trip.zoneCode}: ombak {formatWave(trip.waveM)} · angin {trip.windKnot} knot.
-            </p>
-          )}
+          <button
+            type="button"
+            onClick={onOpenTide}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-4 py-2.5 text-xs font-extrabold text-navy-800 transition hover:bg-navy-100"
+          >
+            <span>Buka Grafik Pasang Surut 24 Jam</span>
+            <ArrowUpRight className="size-4" aria-hidden="true" />
+          </button>
         </div>
       </section>
+
+      {/* TIER 3: KAPAL AKTIF BERLAYAR */}
+      <OfficerActiveVoyagesList
+        voyages={activeVoyages}
+        ports={overview?.fleetReadiness.ports ?? []}
+        isLoading={isLoading}
+        triggeringTripId={triggeringTripId}
+        onConfirmArrival={handleConfirmArrivalFromVoyage}
+        onTriggerWatchdog={(voyage) => void handleTriggerWatchdog(voyage)}
+        onViewDetail={setDetailTripId}
+      />
+
+      {/* TIER 4: DETAIL LOG TELEGRAM, AUDIT & KESIAPAN ARMADA */}
+      <OfficerDetailLogsPanel
+        telegramLogs={overview?.recentTelegramLogs ?? []}
+        resolvedAlerts={overview?.recentResolvedAlerts ?? []}
+        completedTrips={overview?.recentCompletedTrips ?? []}
+        fleetReadiness={overview?.fleetReadiness ?? null}
+        onViewDetail={setDetailTripId}
+      />
+
+      {/* Dialog Konfirmasi Aksi Petugas */}
+      <OfficerActionDialog
+        action={dialogAction}
+        isSubmitting={isSubmittingAction}
+        errorMessage={actionError}
+        onClose={() => {
+          setDialogAction(null);
+          setActionError(null);
+        }}
+        onConfirmVerifyAlert={handleConfirmVerifyAlert}
+        onConfirmEscalateSar={handleConfirmEscalateSar}
+        onConfirmCheckinTrip={handleConfirmCheckinTrip}
+      />
+
+      {/* Drawer Detail Pelayaran */}
+      <OfficerTripDetailDrawer
+        tripId={detailTripId}
+        onClose={() => setDetailTripId(null)}
+      />
     </div>
   );
 }

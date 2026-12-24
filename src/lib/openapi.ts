@@ -1615,6 +1615,208 @@ export const openApiDocument = {
         },
       },
     },
+    "/api/dashboard/officer-overview": {
+      get: {
+        tags: ["Dashboard"],
+        summary: "Ringkasan lengkap Dashboard Posko untuk Petugas Dermaga",
+        description:
+          "Endpoint agregat khusus role PETUGAS_DERMAGA untuk menampilkan Dashboard Piramid Terbalik (Tier 1–4): ringkasan KPI armada, daftar alert overdue aktif (OPEN & ESCALATED_SAR) beserta cuaca & GPS terakhir, daftar pelayaran aktif lintas armada beserta progress & checklist, log Telegram posko, riwayat resolusi alert, audit trip selesai, serta kesiapan armada.",
+        operationId: "getOfficerDashboardOverview",
+        responses: {
+          "200": {
+            description: "Ringkasan dashboard petugas dermaga berhasil dimuat.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "object",
+                      properties: {
+                        summary: { type: "object" },
+                        overdueAlerts: {
+                          type: "array",
+                          items: { type: "object" },
+                        },
+                        activeVoyages: {
+                          type: "array",
+                          items: { type: "object" },
+                        },
+                        recentTelegramLogs: {
+                          type: "array",
+                          items: { type: "object" },
+                        },
+                        recentResolvedAlerts: {
+                          type: "array",
+                          items: { type: "object" },
+                        },
+                        recentCompletedTrips: {
+                          type: "array",
+                          items: { type: "object" },
+                        },
+                        fleetReadiness: {
+                          type: "object",
+                          properties: {
+                            totalVessels: { type: "integer" },
+                            vesselsAtSea: { type: "integer" },
+                            vesselsDocked: { type: "integer" },
+                            ports: {
+                              type: "array",
+                              items: { type: "string" },
+                            },
+                          },
+                        },
+                        generatedAt: { type: "string", format: "date-time" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "401": { description: "Belum login." },
+          "403": {
+            description:
+              "Akses ditolak. Endpoint ini khusus untuk role PETUGAS_DERMAGA.",
+          },
+        },
+      },
+    },
+    "/api/hazards/active": {
+      get: {
+        tags: ["Safety Watchdog"],
+        summary: "Daftar peringatan bencana laut aktif (gempa, tsunami, gelombang ekstrem)",
+        description:
+          "Mengembalikan peringatan bencana laut aktif, daftar kapal terdampak beserta status Saya Aman / SOS dan GPS terakhir, serta ringkasan arahan evakuasi mandiri sesuai posisi kapal nelayan.",
+        operationId: "getActiveHazards",
+        responses: {
+          "200": { description: "Data peringatan bencana aktif berhasil dimuat." },
+          "401": { description: "Belum login." },
+        },
+      },
+    },
+    "/api/hazards/scan": {
+      post: {
+        tags: ["Safety Watchdog"],
+        summary: "Pindai feed gempa BMKG dan cuaca gelombang ekstrem (>= 2,5 m)",
+        description:
+          "Khusus PETUGAS_DERMAGA atau scheduler resmi (Bearer WATCHDOG_CRON_SECRET). Mengecek feed BMKG autogempa.json dan cuaca laut zona tangkap untuk membuat peringatan bencana laut baru serta mengirim notifikasi Telegram posko.",
+        operationId: "scanMarineHazards",
+        responses: {
+          "200": { description: "Pemindaian bencana laut selesai." },
+          "401": { description: "Belum login / token cron tidak valid." },
+          "403": { description: "Hanya PETUGAS_DERMAGA yang diizinkan." },
+        },
+      },
+    },
+    "/api/hazards/simulate": {
+      post: {
+        tags: ["Safety Watchdog"],
+        summary: "Simulasikan peringatan gempa tsunami atau gelombang ekstrem (demo)",
+        description:
+          "Khusus PETUGAS_DERMAGA. Membuat peringatan simulasi bertanda isSimulated=true untuk seluruh kapal aktif, menghitung arahan evakuasi mandiri berdasarkan posisi kapal, dan mengirim alert ke Telegram posko.",
+        operationId: "simulateMarineHazard",
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  hazardType: {
+                    type: "string",
+                    enum: ["TSUNAMI_EARTHQUAKE", "EXTREME_WAVE"],
+                    default: "TSUNAMI_EARTHQUAKE",
+                  },
+                  magnitude: { type: "number", example: 7.4 },
+                  depthKm: { type: "number", example: 15 },
+                  waveHeightM: { type: "number", example: 3.4 },
+                  epicenterLat: { type: "number", example: -7.25 },
+                  epicenterLng: { type: "number", example: 106.35 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Simulasi bencana laut berhasil dibuat." },
+          "400": { description: "Input tidak valid." },
+          "401": { description: "Belum login." },
+          "403": { description: "Hanya PETUGAS_DERMAGA yang diizinkan." },
+        },
+      },
+    },
+    "/api/hazards/{id}/respond": {
+      post: {
+        tags: ["Safety Watchdog"],
+        summary: "Lapor status 'Saya Aman' (SAFE) atau darurat 'SOS' beserta GPS terakhir",
+        description:
+          "Nelayan (pemilik/nakhoda) atau PETUGAS_DERMAGA mengirim status keselamatan kapal terhadap peringatan bencana aktif. Bila koordinat GPS dikirim, otomatis direkam ke trip_gps_logs. Status SOS langsung mengirim notifikasi darurat ke Telegram posko.",
+        operationId: "respondToMarineHazard",
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer" },
+            description: "ID peringatan bencana (hazard_event_id).",
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["tripId", "responseStatus"],
+                properties: {
+                  tripId: { type: "integer", example: 1 },
+                  responseStatus: {
+                    type: "string",
+                    enum: ["SAFE", "SOS"],
+                  },
+                  latitude: { type: "number", example: -7.0812 },
+                  longitude: { type: "number", example: 106.4123 },
+                  notes: { type: "string", example: "Kapal menjauh ke laut dalam." },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Respons keselamatan berhasil dicatat." },
+          "400": { description: "Input atau ID tidak valid." },
+          "401": { description: "Belum login." },
+          "403": { description: "Tidak memiliki akses ke pelayaran ini." },
+          "404": { description: "Peringatan atau pelayaran tidak ditemukan." },
+        },
+      },
+    },
+    "/api/hazards/{id}/resolve": {
+      patch: {
+        tags: ["Safety Watchdog"],
+        summary: "Cabut / selesaikan peringatan bencana laut aktif",
+        description:
+          "Khusus PETUGAS_DERMAGA. Mengubah status peringatan bencana menjadi RESOLVED setelah situasi laut dinyatakan aman.",
+        operationId: "resolveMarineHazard",
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer" },
+            description: "ID peringatan bencana (hazard_event_id).",
+          },
+        ],
+        responses: {
+          "200": { description: "Peringatan bencana berhasil diselesaikan." },
+          "400": { description: "ID tidak valid." },
+          "401": { description: "Belum login." },
+          "403": { description: "Hanya PETUGAS_DERMAGA yang diizinkan." },
+          "404": { description: "Peringatan tidak ditemukan." },
+        },
+      },
+    },
     "/api/trips/calculate": {
       post: {
         tags: ["Trips"],

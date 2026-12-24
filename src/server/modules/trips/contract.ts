@@ -10,6 +10,16 @@ import type {
   UpdateChecklistResultDto,
 } from "./dto/checklist-item-dto";
 import type { DashboardSummaryDto } from "./dto/dashboard-summary-dto";
+import type {
+  OfficerActiveVoyageDto,
+  OfficerCompletedTripAuditDto,
+  OfficerFleetReadinessDto,
+  OfficerGpsPointDto,
+  OfficerOverdueAlertDto,
+  OfficerOverviewDto,
+  OfficerResolvedAlertDto,
+  OfficerTelegramLogDto,
+} from "./dto/officer-overview-dto";
 import type { SaveTripInputDto } from "./dto/save-trip-input-dto";
 import type { SavedTripDto } from "./dto/saved-trip-dto";
 import type { TripActorDto } from "./dto/trip-actor-dto";
@@ -27,6 +37,14 @@ export type {
   CheckinTripResultDto,
   DashboardSummaryDto,
   ListTripsQueryInput,
+  OfficerActiveVoyageDto,
+  OfficerCompletedTripAuditDto,
+  OfficerFleetReadinessDto,
+  OfficerGpsPointDto,
+  OfficerOverdueAlertDto,
+  OfficerOverviewDto,
+  OfficerResolvedAlertDto,
+  OfficerTelegramLogDto,
   SavedTripDto,
   SaveTripInputDto,
   TripActorDto,
@@ -68,6 +86,7 @@ export interface TripModuleContract {
     tripId: number,
   ): Promise<TripDetailDto | null>;
   getDashboardSummary(userEmail: string): Promise<DashboardSummaryDto>;
+  getOfficerOverview(userEmail: string): Promise<OfficerOverviewDto>;
   resolveActorByEmail(userEmail: string): Promise<TripActorDto | null>;
   getWatchdogTripContext(
     tripId: number,
