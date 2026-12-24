@@ -75,9 +75,18 @@ function Waves() {
 }
 
 const HIDDEN_FOR_NELAYAN = new Set(["/pelayaran", "/supplies-checklist"]);
+const VISIBLE_FOR_PETUGAS = new Set(["/dashboard", "/profil-kapal"]);
 
 function getVisibleNav(activeRole: "nakhoda" | "petugas") {
-  if (activeRole === "petugas") return WORKSPACE_NAV;
+  if (activeRole === "petugas") {
+    return WORKSPACE_NAV.filter((item) =>
+      VISIBLE_FOR_PETUGAS.has(item.href),
+    ).map((item) =>
+      item.href === "/profil-kapal"
+        ? { ...item, label: "Pengelolaan Kapal" }
+        : item,
+    );
+  }
   return WORKSPACE_NAV.filter((item) => !HIDDEN_FOR_NELAYAN.has(item.href));
 }
 
@@ -86,7 +95,11 @@ export function MobileBottomNav() {
   const state = useJalaNusaState();
   const navItems = getVisibleNav(state.activeRole);
   const gridColsClass =
-    navItems.length <= 4 ? "grid-cols-4" : "grid-cols-6";
+    navItems.length <= 2
+      ? "grid-cols-2"
+      : navItems.length <= 4
+        ? "grid-cols-4"
+        : "grid-cols-6";
 
   return (
     <nav
@@ -158,7 +171,9 @@ export default function Sidebar() {
               JalaNusa
             </span>
             <span className="mt-0.5 block text-[10px] font-semibold tracking-wide text-sky-200/80">
-              Pendamping Nakhoda
+              {state.activeRole === "petugas"
+                ? "Posko Dermaga"
+                : "Pendamping Nakhoda"}
             </span>
           </div>
         </Link>

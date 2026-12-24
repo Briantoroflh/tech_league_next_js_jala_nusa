@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Anchor,
@@ -29,7 +29,6 @@ function resolveSafeRedirect(rawNext: string | null): string {
 }
 
 export function LoginCard() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = resolveSafeRedirect(searchParams.get("next"));
 
@@ -60,8 +59,7 @@ export function LoginCard() {
         return;
       }
 
-      router.replace(redirectTo);
-      router.refresh();
+      window.location.assign(redirectTo);
     } catch {
       setErrorMessage("Tidak dapat terhubung ke server autentikasi.");
     } finally {

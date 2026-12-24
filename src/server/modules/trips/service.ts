@@ -4,6 +4,7 @@ import type {
   CheckinTripResultDto,
   DashboardSummaryDto,
   ListTripsQueryInput,
+  OfficerOverviewDto,
   SavedTripDto,
   SaveTripInputDto,
   TripActorDto,
@@ -275,6 +276,38 @@ export class TripService implements TripModuleContract {
     });
 
     return summary;
+  }
+
+  async getOfficerOverview(userEmail: string): Promise<OfficerOverviewDto> {
+    const actor = await this.resolveActor(userEmail);
+    if (actor.roleCode !== "PETUGAS_DERMAGA") {
+      throw new TripModuleError(
+        403,
+        "FORBIDDEN",
+        "Hanya PETUGAS_DERMAGA yang berwenang mengakses ringkasan posko dermaga.",
+      );
+    }
+
+    const [summary, overview] = await Promise.all([
+      this.getDashboardSummary(userEmail),
+      this.repository.getOfficerOverviewData(),
+    ]);
+
+    return {
+      summary,
+      overdueAlerts: overview.overdueAlerts,
+      activeVoyages: overview.activeVoyages,
+      recentTelegramLogs: overview.recentTelegramLogs,
+      recentResolvedAlerts: overview.recentResolvedAlerts,
+      recentCompletedTrips: overview.recentCompletedTrips,
+      fleetReadiness: {
+        totalVessels: summary.totalVessels,
+        vesselsAtSea: summary.vesselsAtSea,
+        vesselsDocked: Math.max(0, summary.totalVessels - summary.vesselsAtSea),
+        ports: overview.ports,
+      },
+      generatedAt: new Date().toISOString(),
+    };
   }
 
   async resolveActorByEmail(userEmail: string): Promise<TripActorDto | null> {

@@ -14,6 +14,10 @@ import {
   FishingZonesService,
 } from "@/server/modules/fishing-zones";
 import {
+  HazardAlertsRepository,
+  HazardAlertsService,
+} from "@/server/modules/hazard-alerts";
+import {
   MarineWeatherRepository,
   MarineWeatherService,
 } from "@/server/modules/marine-weather";
@@ -83,6 +87,15 @@ const safetyWatchdogService = new SafetyWatchdogService(
   agentTraceService,
 );
 
+const hazardAlertsRepository = new HazardAlertsRepository(db);
+const hazardAlertsService = new HazardAlertsService(
+  hazardAlertsRepository,
+  tripService,
+  marineWeatherService,
+  notificationService,
+  safetyWatchdogService,
+);
+
 const agentOrchestratorRepository = new AgentOrchestratorRepository(db);
 const agentOrchestratorService = new AgentOrchestratorService(
   agentOrchestratorRepository,
@@ -106,5 +119,6 @@ export const container = {
   tripService,
   tripInsightsService,
   safetyWatchdogService,
+  hazardAlertsService,
   agentOrchestratorService,
 };

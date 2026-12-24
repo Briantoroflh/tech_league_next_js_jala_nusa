@@ -432,3 +432,12 @@ progress.jn-progress-ring::-moz-progress-bar {
     --track-color: Canvas;
   }
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

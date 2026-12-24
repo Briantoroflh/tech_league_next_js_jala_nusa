@@ -700,6 +700,129 @@ export const jobTraces = pgTable(
 );
 
 // ============================================================================
+// 5B. PERINGATAN BENCANA LAUT (GEMPA, TSUNAMI, GELOMBANG EKSTREM)
+// ============================================================================
+
+export const hazardEvents = pgTable(
+  "hazard_events",
+  {
+    hazardEventId: serial("hazard_event_id").primaryKey(),
+    hazardType: varchar("hazard_type", { length: 30 })
+      .$type<"TSUNAMI_EARTHQUAKE" | "EARTHQUAKE" | "EXTREME_WAVE">()
+      .notNull(),
+    severity: varchar("severity", { length: 20 })
+      .$type<"WASPADA" | "SIAGA" | "AWAS">()
+      .notNull(),
+    source: varchar("source", { length: 20 })
+      .$type<"BMKG" | "MARINE_WEATHER" | "SIMULATION">()
+      .notNull(),
+    externalRef: varchar("external_ref", { length: 120 }),
+    title: varchar("title", { length: 200 }).notNull(),
+    description: text("description").notNull(),
+    magnitude: decimal("magnitude", { precision: 4, scale: 1 }),
+    depthKm: decimal("depth_km", { precision: 6, scale: 1 }),
+    waveHeightM: decimal("wave_height_m", { precision: 4, scale: 2 }),
+    epicenterLat: decimal("epicenter_lat", { precision: 9, scale: 6 }).notNull(),
+    epicenterLng: decimal("epicenter_lng", { precision: 9, scale: 6 }).notNull(),
+    radiusKm: decimal("radius_km", { precision: 7, scale: 1 }).notNull(),
+    hasTsunamiPotential: boolean("has_tsunami_potential")
+      .notNull()
+      .default(false),
+    isSimulated: boolean("is_simulated").notNull().default(false),
+    status: varchar("status", { length: 20 })
+      .$type<"ACTIVE" | "RESOLVED">()
+      .notNull()
+      .default("ACTIVE"),
+    telegramDeliveryStatus: varchar("telegram_delivery_status", {
+      length: 20,
+    }).$type<"SENT" | "FAILED">(),
+    triggeredBy: integer("triggered_by").references(() => users.userId, {
+      onDelete: "set null",
+    }),
+    resolvedBy: integer("resolved_by").references(() => users.userId, {
+      onDelete: "set null",
+    }),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("hazard_events_external_ref_unique").on(table.externalRef),
+    index("idx_hazard_events_status").on(table.status, table.createdAt),
+    check(
+      "hazard_events_type_check",
+      sql`${table.hazardType} IN ('TSUNAMI_EARTHQUAKE', 'EARTHQUAKE', 'EXTREME_WAVE')`,
+    ),
+    check(
+      "hazard_events_severity_check",
+      sql`${table.severity} IN ('WASPADA', 'SIAGA', 'AWAS')`,
+    ),
+    check(
+      "hazard_events_source_check",
+      sql`${table.source} IN ('BMKG', 'MARINE_WEATHER', 'SIMULATION')`,
+    ),
+    check(
+      "hazard_events_status_check",
+      sql`${table.status} IN ('ACTIVE', 'RESOLVED')`,
+    ),
+    check("hazard_events_radius_check", sql`${table.radiusKm} > 0`),
+  ],
+);
+
+export const hazardTripExposures = pgTable(
+  "hazard_trip_exposures",
+  {
+    hazardEventId: integer("hazard_event_id")
+      .notNull()
+      .references(() => hazardEvents.hazardEventId, { onDelete: "cascade" }),
+    tripId: integer("trip_id")
+      .notNull()
+      .references(() => trips.tripId, { onDelete: "cascade" }),
+    distanceKm: decimal("distance_km", { precision: 8, scale: 2 }).notNull(),
+    positionSource: varchar("position_source", { length: 20 })
+      .$type<"LAST_GPS" | "TARGET_ZONE">()
+      .notNull(),
+    guidanceCode: varchar("guidance_code", { length: 30 })
+      .$type<
+        "MOVE_TO_DEEP_SEA" | "EVACUATE_HIGH_GROUND" | "SEEK_SAFE_WATERS"
+      >()
+      .notNull(),
+    responseStatus: varchar("response_status", { length: 20 })
+      .$type<"PENDING" | "SAFE" | "SOS">()
+      .notNull()
+      .default("PENDING"),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    respondedBy: integer("responded_by").references(() => users.userId, {
+      onDelete: "set null",
+    }),
+    responseLat: decimal("response_lat", { precision: 9, scale: 6 }),
+    responseLng: decimal("response_lng", { precision: 9, scale: 6 }),
+    responseNotes: text("response_notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.hazardEventId, table.tripId] }),
+    index("idx_hazard_exposures_trip").on(table.tripId),
+    check(
+      "hazard_trip_exposures_position_source_check",
+      sql`${table.positionSource} IN ('LAST_GPS', 'TARGET_ZONE')`,
+    ),
+    check(
+      "hazard_trip_exposures_guidance_check",
+      sql`${table.guidanceCode} IN ('MOVE_TO_DEEP_SEA', 'EVACUATE_HIGH_GROUND', 'SEEK_SAFE_WATERS')`,
+    ),
+    check(
+      "hazard_trip_exposures_response_check",
+      sql`${table.responseStatus} IN ('PENDING', 'SAFE', 'SOS')`,
+    ),
+  ],
+);
+
+// ============================================================================
 // 6. DATABASE VIEWS (PENGGANTI KOLOM TURUNAN AGAR TETAP 3NF)
 // ============================================================================
 

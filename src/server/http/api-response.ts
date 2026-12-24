@@ -2,6 +2,7 @@ import "server-only";
 
 import type { ZodError } from "zod";
 import { AgentOrchestratorModuleError } from "@/server/modules/agent-orchestrator";
+import { HazardAlertError } from "@/server/modules/hazard-alerts";
 import { MarineWeatherModuleError } from "@/server/modules/marine-weather";
 import { MarketSyncModuleError } from "@/server/modules/market-sync";
 import { SafetyWatchdogError } from "@/server/modules/safety-watchdog";
@@ -134,6 +135,10 @@ export function handleApiError(error: unknown): Response {
   }
 
   if (error instanceof SafetyWatchdogError) {
+    return apiErrorResponse(error.statusCode, error.code, error.message);
+  }
+
+  if (error instanceof HazardAlertError) {
     return apiErrorResponse(error.statusCode, error.code, error.message);
   }
 
