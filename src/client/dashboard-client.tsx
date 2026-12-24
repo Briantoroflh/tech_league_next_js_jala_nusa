@@ -8,6 +8,8 @@ import AdminPoskoDashboard from "@/client/components/dashboard/admin-posko-dashb
 import DashboardStats, {
   type ZoneSummaryItem,
 } from "@/client/components/dashboard/dashboard-stats";
+import DashboardProfitCharts from "@/client/components/dashboard/dashboard-profit-charts";
+import DashboardDetailCharts from "@/client/components/dashboard/dashboard-detail-charts";
 import FishermanQuickPanel from "@/client/components/dashboard/fisherman-quick-panel";
 import WeatherMapCard from "@/client/components/dashboard/weather-map-card";
 import { TideForecastCard } from "@/components/tide/tide-forecast-card";
@@ -228,7 +230,7 @@ export default function DashboardClient() {
         />
       ) : (
         <>
-          {/* KARTU 1: KEPUTUSAN MELAUT HARI INI */}
+          {/* LEVEL 1: KEPUTUSAN MELAUT HARI INI (Paling General) */}
           <DashboardStats
             stormMode={stormMode}
             onToggleStorm={handleToggleStorm}
@@ -243,7 +245,15 @@ export default function DashboardClient() {
             onOpenTide={openTideDialog}
           />
 
-          {/* KARTU 2 & 3: PETA ZONA (KIRI) + 1 KARTU PENDAMPING CEPAT (KANAN) */}
+          {/* LEVEL 2: RINGKASAN KEUNTUNGAN & PERBANDINGAN ZONA (Chart.js) */}
+          <DashboardProfitCharts
+            evaluations={evaluations}
+            activeZoneId={activeZoneId}
+            onSelectZone={setActiveZoneId}
+            dashboardSummary={dashboardSummary}
+          />
+
+          {/* LEVEL 3: PETA ZONA (KIRI) + KARTU PENDAMPING CEPAT (KANAN) */}
           <section className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,1fr)] xl:items-stretch">
             <WeatherMapCard
               evaluations={evaluations}
@@ -270,6 +280,15 @@ export default function DashboardClient() {
               onSpeakText={speakText}
             />
           </section>
+
+          {/* LEVEL 4: DETAIL BIAYA, EFISIENSI SOLAR & AIR MUARA 24 JAM (Chart.js) */}
+          <DashboardDetailCharts
+            recommended={recommended}
+            evaluations={evaluations}
+            tideHours={tideDataset.days[0]}
+            currentHour={currentHour}
+            onOpenTide={openTideDialog}
+          />
         </>
       )}
 
